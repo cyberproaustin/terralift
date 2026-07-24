@@ -118,6 +118,21 @@ func Reconcile(ctx context.Context, run *core.Run, inv *model.Inventory, export 
 	}
 	run.Log.Info("Reconcile", "layout: %d live stack(s) -> %s", stacks, filepath.Join(run.Paths.Repo, "live"))
 
+	// --- manual-fixup report (migration only): reference rewiring only re-targets
+	// top-level scope attributes. Resource IDs embedded deeper — a Logic App
+	// managed_api_id, a $connections JSON blob, a cross-scope action_group id — keep a
+	// literal source subscription and CANNOT be safely auto-rewritten (they 404 in the
+	// target). Flag every one so the operator retargets them before applying the clone,
+	// instead of discovering it at apply time. ---
+	if run.Config.Migration {
+		fixups := scanEmbeddedScopeLiterals(run.Paths.Repo)
+		_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "manual-fixup.json"), fixups)
+		writeMarkdown(filepath.Join(run.Paths.Reports, "manual-fixup.md"), manualFixupMD(fixups))
+		if len(fixups) > 0 {
+			run.Log.Warn("Reconcile", "migration: %d embedded source-scope literal(s) need manual retargeting before apply — see reports/manual-fixup.md", len(fixups))
+		}
+	}
+
 	// --- secrets review: app config SHIPS (it is the point of onboarding to IaC),
 	// so flag secret-looking entries for the operator to relocate to a managed
 	// store rather than wiping them. ---
@@ -560,6 +575,78 @@ func stripBackendBlocks(src string) (string, int) {
 		}
 	}
 	return strings.Join(out, "\n"), removed
+}
+
+// FixupFinding is one embedded source-scope literal that migration could not rewrite.
+type FixupFinding struct {
+	Stack   string `json:"stack"`
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Literal string `json:"literal"`
+}
+
+// subLiteralRe matches an embedded `/subscriptions/<guid>/...` ARM id inside HCL.
+var subLiteralRe = regexp.MustCompile(`/subscriptions/[0-9a-fA-F-]{36}/[^"\s]*`)
+
+// scanEmbeddedScopeLiterals walks every generated .tf under repo/live (except import.tf,
+// whose literal ids are intentional and dropped in migration anyway) and reports each
+// embedded subscription-scoped ARM id still present — in a clone none should be
+// hardcoded; they belong to the source and will not resolve in the target.
+func scanEmbeddedScopeLiterals(repo string) []FixupFinding {
+	liveRoot := filepath.Join(repo, "live")
+	stacks, _ := os.ReadDir(liveRoot)
+	var out []FixupFinding
+	for _, st := range stacks {
+		if !st.IsDir() {
+			continue
+		}
+		files, _ := os.ReadDir(filepath.Join(liveRoot, st.Name()))
+		for _, f := range files {
+			if f.IsDir() || !strings.HasSuffix(f.Name(), ".tf") || f.Name() == "import.tf" {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(liveRoot, st.Name(), f.Name()))
+			if err != nil {
+				continue
+			}
+			for i, line := range strings.Split(string(data), "\n") {
+				for _, lit := range subLiteralRe.FindAllString(line, -1) {
+					out = append(out, FixupFinding{Stack: st.Name(), File: f.Name(), Line: i + 1, Literal: lit})
+				}
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Stack != out[j].Stack {
+			return out[i].Stack < out[j].Stack
+		}
+		if out[i].File != out[j].File {
+			return out[i].File < out[j].File
+		}
+		return out[i].Line < out[j].Line
+	})
+	return out
+}
+
+func manualFixupMD(f []FixupFinding) string {
+	var b strings.Builder
+	b.WriteString("# Manual fixups — embedded source-scope references (migration)\n\n")
+	b.WriteString("TerraLift re-targets top-level scope attributes to variables/references, but some ")
+	b.WriteString("Azure resource IDs are embedded deeper than that can safely reach — a Logic App ")
+	b.WriteString("`managed_api_id`, a `$connections` JSON blob, a cross-scope `action_group` id. ")
+	b.WriteString("These still point at the **source** subscription and will not resolve in the ")
+	b.WriteString("target, so you must retarget each one by hand before `terraform apply`.\n\n")
+	if len(f) == 0 {
+		b.WriteString("_None found — no embedded source-subscription literals remain._\n")
+		return b.String()
+	}
+	fmt.Fprintf(&b, "**%d** embedded literal(s) to review:\n\n", len(f))
+	b.WriteString("| Stack | File | Line | Literal |\n")
+	b.WriteString("|-------|------|-----:|---------|\n")
+	for _, x := range f {
+		fmt.Fprintf(&b, "| `%s` | `%s` | %d | `%s` |\n", x.Stack, x.File, x.Line, x.Literal)
+	}
+	return b.String()
 }
 
 func coverageMD(c reconcile.CoverageReport) string {
