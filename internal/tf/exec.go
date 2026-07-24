@@ -34,6 +34,14 @@ func (r *Runner) InitLocal(ctx context.Context) (string, error) {
 	return r.run(ctx, "init", "-input=false", "-no-color", "-backend=false")
 }
 
+// ValidateJSON runs `terraform validate -json`, returning the machine-readable
+// diagnostics report. Requires a prior init (providers must be installed to check
+// schemas); it needs no backend, cloud creds, or state, so it works for hcl-only /
+// migration output that has nothing to round-trip.
+func (r *Runner) ValidateJSON(ctx context.Context) (string, error) {
+	return r.run(ctx, "validate", "-json", "-no-color")
+}
+
 // GenerateConfig runs `terraform plan -generate-config-out=<out>` to draft HCL
 // for the import blocks in the working dir. Config generation is experimental
 // (may over-emit / leak values), so callers curate the output.

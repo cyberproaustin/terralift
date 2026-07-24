@@ -261,29 +261,33 @@ func rewireStack(stackDir string, configFiles []string, addrByID map[string]stri
 	return total
 }
 
-// Correctness (Phase 5): terraform plan round-trip oracle per live stack. In
-// hcl-only/discovery mode there is no state to round-trip -> n/a (honest).
+// stackSchema holds the terraform-validate errors found in one live stack.
+type stackSchema struct {
+	Stack string    `json:"stack"`
+	Diags []tf.Diag `json:"diags"`
+}
+
+// Correctness (Phase 5): two oracles per live stack, both run in a backend-free
+// scratch copy after a single provider init:
+//  1. `terraform validate` — a STATIC SCHEMA GATE that runs in BOTH modes and catches
+//     missing-required-argument / invalid-enum / bad-timestamp errors that a migration
+//     (hcl-only) export would otherwise ship unchecked (-> reports/schema-errors.md).
+//  2. `terraform plan` round-trip — import mode only; hcl-only has no state to
+//     round-trip, so that half stays n/a (honest).
 func Correctness(ctx context.Context, run *core.Run) error {
-	if run.Config.HCLOnly {
-		rep := map[string]any{
-			"status": "n/a-hcl-only",
-			"note":   "Discovery mode: no state imported, so there is nothing to round-trip. Run in import mode (apply the born-correct import blocks) to enable the plan round-trip oracle.",
-		}
-		_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "correctness.json"), rep)
-		writeMarkdown(filepath.Join(run.Paths.Reports, "correctness.md"), "# Correctness (round-trip)\n\nStatus: **n/a (hcl-only)** — no state to round-trip. Apply the import blocks (import mode) to enable the oracle.\n")
-		run.Log.Info("Correctness", "status=n/a (hcl-only; no state to round-trip)")
-		return nil
-	}
 	liveRoot := filepath.Join(run.Paths.Repo, "live")
 	entries, _ := os.ReadDir(liveRoot)
+	roundTrip := !run.Config.HCLOnly
+
 	clean, remainder, failed := 0, 0, 0
+	var schemaStacks []stackSchema
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
-		// Plan in a backend-free scratch copy: the oracle checks plan-cleanliness,
-		// not state storage, so the reconciled backend.tf (which would demand a
-		// -backend-config) must not block it.
+		// Work in a backend-free scratch copy: the oracles check schema + plan
+		// cleanliness, not state storage, so the reconciled backend.tf (which would
+		// demand a -backend-config) must not block them.
 		scratch, err := oracleStackCopy(filepath.Join(liveRoot, e.Name()))
 		if err != nil {
 			failed++
@@ -297,25 +301,51 @@ func Correctness(ctx context.Context, run *core.Run) error {
 			os.RemoveAll(scratch)
 			continue
 		}
-		planFile := filepath.Join(scratch, "tl.plan")
-		if out, err := r.Plan(ctx, planFile); err != nil {
-			run.Log.Warn("Correctness", "plan failed in %s: %v", e.Name(), err)
-			run.Log.Verbose("Correctness", "%s", tailStr(out, 25))
-			failed++
-			os.RemoveAll(scratch)
-			continue
+
+		// (1) schema-validation gate — both modes. Reuses the single init above.
+		if js, err := r.ValidateJSON(ctx); err != nil {
+			run.Log.Warn("Correctness", "validate failed in %s: %v", e.Name(), err)
+		} else if diags, ok := tf.ParseValidateErrors([]byte(js)); ok && len(diags) > 0 {
+			schemaStacks = append(schemaStacks, stackSchema{Stack: e.Name(), Diags: diags})
 		}
-		if js, err := r.ShowJSON(ctx, planFile); err != nil {
-			run.Log.Warn("Correctness", "show failed in %s: %v", e.Name(), err)
-			failed++
-		} else if rt, err := tf.ParseRoundTrip([]byte(js)); err != nil {
-			run.Log.Warn("Correctness", "plan JSON parse failed in %s: %v", e.Name(), err)
-			failed++
-		} else {
-			clean += len(rt.Clean)
-			remainder += len(rt.Drift)
+
+		// (2) plan round-trip — import mode only.
+		if roundTrip {
+			planFile := filepath.Join(scratch, "tl.plan")
+			if out, err := r.Plan(ctx, planFile); err != nil {
+				run.Log.Warn("Correctness", "plan failed in %s: %v", e.Name(), err)
+				run.Log.Verbose("Correctness", "%s", tailStr(out, 25))
+				failed++
+				os.RemoveAll(scratch)
+				continue
+			}
+			if js, err := r.ShowJSON(ctx, planFile); err != nil {
+				run.Log.Warn("Correctness", "show failed in %s: %v", e.Name(), err)
+				failed++
+			} else if rt, err := tf.ParseRoundTrip([]byte(js)); err != nil {
+				run.Log.Warn("Correctness", "plan JSON parse failed in %s: %v", e.Name(), err)
+				failed++
+			} else {
+				clean += len(rt.Clean)
+				remainder += len(rt.Drift)
+			}
 		}
 		os.RemoveAll(scratch)
+	}
+
+	// --- schema-errors report (both modes) ---
+	writeSchemaReport(run, schemaStacks)
+
+	// --- correctness (round-trip) report ---
+	if !roundTrip {
+		rep := map[string]any{
+			"status": "n/a-hcl-only",
+			"note":   "Discovery/migration mode: no state imported, so there is nothing to round-trip. See schema-errors.md for the static validation result. Run in import mode to enable the plan round-trip oracle.",
+		}
+		_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "correctness.json"), rep)
+		writeMarkdown(filepath.Join(run.Paths.Reports, "correctness.md"), "# Correctness (round-trip)\n\nStatus: **n/a (hcl-only)** — no state to round-trip. See `reports/schema-errors.md` for the static `terraform validate` result; apply the import blocks (import mode) to enable the plan oracle.\n")
+		run.Log.Info("Correctness", "status=n/a (hcl-only; no state to round-trip)")
+		return nil
 	}
 	status := "ran"
 	if failed > 0 {
@@ -327,6 +357,45 @@ func Correctness(ctx context.Context, run *core.Run) error {
 		fmt.Sprintf("# Correctness (round-trip)\n\n- Status: **%s**\n- Plan-clean: **%d**\n- Remainder (drift): **%d**\n- Failed stacks: **%d**\n", status, clean, remainder, failed))
 	run.Log.Info("Correctness", "status=%s plan-clean=%d remainder=%d failed=%d", status, clean, remainder, failed)
 	return nil
+}
+
+// writeSchemaReport emits reports/schema-errors.md + .json from the per-stack
+// terraform-validate errors. A non-empty result is a hard problem (the config will
+// not apply), so it logs at WARN and points the operator at the report — the same
+// treatment coverage/secrets get, instead of the user discovering it at apply time.
+func writeSchemaReport(run *core.Run, stacks []stackSchema) {
+	_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "schema-errors.json"), stacks)
+	total := 0
+	for _, s := range stacks {
+		total += len(s.Diags)
+	}
+	var b strings.Builder
+	b.WriteString("# Schema validation (`terraform validate`)\n\n")
+	b.WriteString("Every generated stack is checked with `terraform validate` (no backend, no ")
+	b.WriteString("cloud credentials, no state) so static schema errors — missing required ")
+	b.WriteString("arguments, invalid enum values, malformed timestamps — are caught here ")
+	b.WriteString("instead of at `terraform apply`.\n\n")
+	if total == 0 {
+		b.WriteString("Status: **clean** — no schema errors.\n")
+		writeMarkdown(filepath.Join(run.Paths.Reports, "schema-errors.md"), b.String())
+		run.Log.Info("Correctness", "schema validation: clean")
+		return
+	}
+	fmt.Fprintf(&b, "Status: **%d error%s across %d stack(s)** — this config will NOT apply until these are resolved.\n\n", total, plural(total, "", "s"), len(stacks))
+	for _, s := range stacks {
+		fmt.Fprintf(&b, "## `%s`\n\n", s.Stack)
+		for _, d := range s.Diags {
+			loc := ""
+			if d.File != "" {
+				loc = fmt.Sprintf(" (`%s:%d`)", d.File, d.Line)
+			}
+			detail := strings.TrimSpace(strings.ReplaceAll(d.Detail, "\n", " "))
+			fmt.Fprintf(&b, "- **%s**%s — %s\n", d.Summary, loc, detail)
+		}
+		b.WriteString("\n")
+	}
+	writeMarkdown(filepath.Join(run.Paths.Reports, "schema-errors.md"), b.String())
+	run.Log.Warn("Correctness", "schema validation: %d error(s) across %d stack(s) — the config will not apply; see reports/schema-errors.md", total, len(stacks))
 }
 
 // Package (Phase 6): zip repo/ + reports/ into package/onboarding.zip. Close
