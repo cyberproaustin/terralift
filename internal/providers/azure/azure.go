@@ -40,8 +40,14 @@ func (p *Provider) Export(ctx context.Context, run *core.Run, inv *model.Invento
 func (p *Provider) Templates() provider.ProviderTemplates {
 	return provider.ProviderTemplates{
 		MigrationAttrs: map[string]string{
-			"location": "location", "resource_group_name": "resource_group_name",
+			"location": "location",
 		},
+		// resource_group_name is re-targeted by REFERENCE to the container's own
+		// azurerm_resource_group resource (whose name is prefix/suffix-wrapped), not a
+		// bare variable — otherwise a set name_prefix points a subset of resources at an
+		// RG that was never created.
+		MigrationContainerRefAttr: "resource_group_name",
+		MigrationContainerRefType: "azurerm_resource_group",
 		// Remote state on Azure Storage, keyless: OIDC + Entra (use_azuread_auth),
 		// never a storage key (which would leak into .terraform / plan files).
 		BackendTF: `terraform {

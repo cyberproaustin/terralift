@@ -1,6 +1,7 @@
 package reconcile
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -18,6 +19,28 @@ type MigrationRule struct {
 	// WrapName wraps `name = "x"` as "${var.name_prefix}x${var.name_suffix}" so
 	// globally-unique names can be made unique in the target.
 	WrapName bool
+	// ContainerRefAttr/Type rewrite a container-scoping attribute to REFERENCE the
+	// container resource in the same stack instead of a bare variable — e.g. Azure
+	// resource_group_name -> azurerm_resource_group.<label>.name. Without this, a
+	// literal resource_group_name becomes var.resource_group_name (un-prefixed), while
+	// the container resource's own name IS prefix/suffix-wrapped, so a set name_prefix
+	// silently points a subset of resources at a resource group that was never created.
+	// Opt-in (empty by default), so callers that want the plain-variable behavior keep it.
+	ContainerRefAttr string
+	ContainerRefType string
+}
+
+// resourceLabelRe extracts the label of the first `resource "<type>" "<label>"` block.
+var resourceLabelReTmpl = `(?m)^resource\s+"%s"\s+"([^"]+)"`
+
+// firstResourceLabel returns the label of the first resource of the given type in the
+// HCL (a container has exactly one, e.g. its azurerm_resource_group), or "" if absent.
+func firstResourceLabel(src, tfType string) string {
+	re := regexp.MustCompile(fmt.Sprintf(resourceLabelReTmpl, regexp.QuoteMeta(tfType)))
+	if m := re.FindStringSubmatch(src); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 var (
@@ -39,6 +62,14 @@ var (
 // or an already-var-targeted attribute is not rewritten again.
 func ToMigration(src string, rule MigrationRule) string {
 	lines := strings.Split(src, "\n")
+	// Resolve the container resource self-reference once (e.g.
+	// azurerm_resource_group.<label>.name). Empty if not configured or not present.
+	containerRef := ""
+	if rule.ContainerRefAttr != "" && rule.ContainerRefType != "" {
+		if label := firstResourceLabel(src, rule.ContainerRefType); label != "" {
+			containerRef = rule.ContainerRefType + "." + label + ".name"
+		}
+	}
 	depth := 0
 	heredoc := ""
 	for i, line := range lines {
@@ -52,6 +83,11 @@ func ToMigration(src string, rule MigrationRule) string {
 			indent, attr, s1, s2, val, tail := m[1], m[2], m[3], m[4], m[5], m[6]
 			v, isScope := rule.AttrToVar[attr]
 			switch {
+			case depth == 1 && containerRef != "" && attr == rule.ContainerRefAttr:
+				// Reference the container resource so name_prefix/suffix reaches this
+				// resource too. (A `= azurerm_resource_group.x.name` reference is unquoted,
+				// so attrLine never re-matches it — idempotent.)
+				lines[i] = indent + attr + s1 + "=" + s2 + containerRef + tail
 			case isScope && (depth == 1 || deepScopeAttrs[attr]):
 				lines[i] = indent + attr + s1 + "=" + s2 + "var." + v + tail
 			case depth == 1 && rule.WrapName && attr == "name" && !strings.Contains(val, "var.name_prefix"):

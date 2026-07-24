@@ -1,6 +1,9 @@
 package reconcile
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestToMigration(t *testing.T) {
 	hcl := `resource "google_storage_bucket" "data" {
@@ -65,6 +68,45 @@ func TestToMigrationNestedAndIdempotent(t *testing.T) {
 	// Idempotent: a second pass must not double-wrap.
 	if again := ToMigration(out, rule); again != out {
 		t.Errorf("ToMigration not idempotent:\nfirst:\n%s\nsecond:\n%s", out, again)
+	}
+}
+
+// With ContainerRefAttr/Type set, resource_group_name is rewritten to REFERENCE the
+// container's azurerm_resource_group resource (so name_prefix/suffix reaches it),
+// consistently with resources that already reference it — never a bare variable.
+func TestToMigrationContainerRef(t *testing.T) {
+	src := `resource "azurerm_resource_group" "labresource" {
+  name     = "LabResource"
+  location = "eastus"
+}
+resource "azurerm_storage_account" "a" {
+  name                = "acct1"
+  resource_group_name = "LabResource"
+}
+resource "azurerm_storage_account" "b" {
+  name                = "acct2"
+  resource_group_name = azurerm_resource_group.labresource.name
+}`
+	rule := MigrationRule{
+		WrapName:         true,
+		ContainerRefAttr: "resource_group_name",
+		ContainerRefType: "azurerm_resource_group",
+	}
+	out := ToMigration(src, rule)
+	// The literal RG name is now a reference, matching sibling b — and no bare variable.
+	if strings.Count(out, "resource_group_name = azurerm_resource_group.labresource.name") != 2 {
+		t.Errorf("both resources should reference the RG resource:\n%s", out)
+	}
+	if contains(out, "var.resource_group_name") {
+		t.Errorf("resource_group_name must not become a bare variable:\n%s", out)
+	}
+	// The RG resource's own name is still prefix/suffix-wrapped.
+	if !contains(out, `name     = "${var.name_prefix}LabResource${var.name_suffix}"`) {
+		t.Errorf("RG name not wrapped:\n%s", out)
+	}
+	// Idempotent.
+	if again := ToMigration(out, rule); again != out {
+		t.Errorf("not idempotent:\n%s", again)
 	}
 }
 

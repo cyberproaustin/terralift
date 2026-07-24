@@ -89,7 +89,7 @@ func TestMigrateStack(t *testing.T) {
 
 	run := &core.Run{Log: core.NewLogger(core.LevelError)}
 	migrateStack(run, dst, []string{"generated.tf"},
-		map[string]string{"region": "region", "availability_zone": "availability_zone"})
+		map[string]string{"region": "region", "availability_zone": "availability_zone"}, "", "")
 
 	gen, _ := os.ReadFile(filepath.Join(dst, "generated.tf"))
 	prov, _ := os.ReadFile(filepath.Join(dst, "providers.tf"))

@@ -112,7 +112,7 @@ func Reconcile(ctx context.Context, run *core.Run, inv *model.Inventory, export 
 		// Migration (clone) mode: re-target scope-pinning attributes to variables,
 		// drop the source import blocks, and emit variables.tf + tfvars example.
 		if run.Config.Migration {
-			migrateStack(run, dst, c.ConfigFiles, tmpl.MigrationAttrs)
+			migrateStack(run, dst, c.ConfigFiles, tmpl.MigrationAttrs, tmpl.MigrationContainerRefAttr, tmpl.MigrationContainerRefType)
 		}
 		stacks++
 	}
@@ -178,11 +178,16 @@ func Reconcile(ctx context.Context, run *core.Run, inv *model.Inventory, export 
 // global-uniqueness in the target, the source import blocks are dropped (a clone
 // creates fresh, it does not adopt the source ids), and variables.tf +
 // terraform.tfvars.example are emitted seeded with the source values.
-func migrateStack(run *core.Run, dst string, configFiles []string, attrs map[string]string) {
-	if len(attrs) == 0 {
+func migrateStack(run *core.Run, dst string, configFiles []string, attrs map[string]string, containerRefAttr, containerRefType string) {
+	if len(attrs) == 0 && containerRefAttr == "" {
 		return
 	}
-	rule := reconcile.MigrationRule{AttrToVar: attrs, WrapName: true}
+	rule := reconcile.MigrationRule{
+		AttrToVar:        attrs,
+		WrapName:         true,
+		ContainerRefAttr: containerRefAttr,
+		ContainerRefType: containerRefType,
+	}
 	defaults := map[string]string{} // migration var -> source value (for the tfvars example)
 
 	// Re-target both the resource config and the provider config (region/project).
