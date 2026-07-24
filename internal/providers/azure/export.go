@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -59,6 +60,77 @@ func redactGeneratedHCL(dir string) []hcl.Redaction {
 		_ = os.WriteFile(p, []byte(out), 0o644)
 	}
 	return events
+}
+
+// goMapAttrRe matches an HCL attribute whose value is Go's default map
+// stringification, which aztfexport leaks verbatim — e.g. an on-prem data-gateway
+// reference: `gateway = "map[id:/subscriptions/... name:gw type:Microsoft.Web/connectionGateways]"`.
+// That is a broken literal string, not the JSON object the Azure API expects.
+var goMapAttrRe = regexp.MustCompile(`^(\s*)([A-Za-z0-9_]+)(\s*=\s*)"map\[(.*)\]"\s*$`)
+
+// goMapPairSep marks the start of each subsequent `key:` token (fmt space-separates
+// map entries and sorts the keys, so the split is stable).
+var goMapPairSep = regexp.MustCompile(`\s+([A-Za-z0-9_]+:)`)
+
+// fixAztfexportGoMaps rewrites every `attr = "map[k:v ...]"` line in the generated
+// main.tf to `attr = jsonencode({ k = "v", ... })` — the JSON-object form Azure
+// actually expects (on-prem data-gateway connections are the common case; the literal
+// string fails import even in-place). Returns the count fixed. Best-effort: if a token
+// can't be split into key:value (Go's %v is lossy when a value contains " word:"), the
+// line is left untouched rather than emit garbage.
+func fixAztfexportGoMaps(dir string) int {
+	p := filepath.Join(dir, "main.tf")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return 0
+	}
+	lines := strings.Split(string(data), "\n")
+	fixed := 0
+	for i, line := range lines {
+		m := goMapAttrRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		pairs, ok := parseGoMap(m[4])
+		if !ok {
+			continue
+		}
+		var b strings.Builder
+		for j, kv := range pairs {
+			if j > 0 {
+				b.WriteString(", ")
+			}
+			fmt.Fprintf(&b, "%s = %q", kv[0], util.EscapeHCLTemplate(kv[1]))
+		}
+		lines[i] = m[1] + m[2] + m[3] + "jsonencode({ " + b.String() + " })"
+		fixed++
+	}
+	if fixed > 0 {
+		_ = os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o644)
+	}
+	return fixed
+}
+
+// parseGoMap splits the inner content of Go's `map[...]` stringification into ordered
+// key/value pairs. Returns ok=false if any token is not a key:value pair, so the caller
+// leaves the source line untouched instead of emitting a malformed object.
+func parseGoMap(inner string) ([][2]string, bool) {
+	if strings.TrimSpace(inner) == "" {
+		return nil, false
+	}
+	marked := goMapPairSep.ReplaceAllString(inner, "\x00$1")
+	var pairs [][2]string
+	for _, tok := range strings.Split(marked, "\x00") {
+		if strings.TrimSpace(tok) == "" {
+			continue
+		}
+		c := strings.IndexByte(tok, ':')
+		if c <= 0 {
+			return nil, false
+		}
+		pairs = append(pairs, [2]string{tok[:c], tok[c+1:]})
+	}
+	return pairs, len(pairs) > 0
 }
 
 // mappingEntry is one row of aztfexport's aztfexportResourceMapping.json:
@@ -249,6 +321,13 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 		run.Log.Info("Export", "%s: scrubbed %d leaked secret value(s) from main.tf", rg, len(redactions))
 	}
 
+	// 4b'. repair aztfexport's Go-map stringification (e.g. an on-prem data-gateway
+	// reference emitted as `gateway = "map[id:... name:... type:...]"`) into the
+	// jsonencode({...}) object Azure actually expects. Breaks import even in-place.
+	if n := fixAztfexportGoMaps(dir); n > 0 {
+		run.Log.Info("Export", "%s: repaired %d Go-map-stringified attribute(s) in main.tf -> jsonencode", rg, n)
+	}
+
 	// The addresses actually authored in the generated HCL. Computed here (before the
 	// import blocks) so import.tf can be intersected against it: aztfexport runs with
 	// -k (tolerate partial failures), so a resource could land in state but not in the
@@ -310,7 +389,7 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 
 	// Replace aztfexport's local-dev provider.tf with a clean, pipeline-ready one
 	// (OIDC-capable via env; no use_cli/use_msi pinning that would block CI).
-	writeProviderTF(dir, run.Scope.ID)
+	writeProviderTF(dir, run.Scope.ID, run.Config.Migration)
 
 	// Author Azure RBAC scoped to this group as azurerm_role_assignment resources
 	// (+ import blocks), so access control is captured as code alongside the infra.
@@ -452,21 +531,48 @@ func excludedReason(tfType, resourceID string) string {
 }
 
 // writeProviderTF overwrites aztfexport's local-dev provider.tf with a clean,
-// pipeline-ready block. subscription_id is an identifier (not a secret) kept for
-// azurerm v4 (override via ARM_SUBSCRIPTION_ID); dropping use_cli/use_msi/
-// use_oidc lets auth flow from the environment so OIDC (ARM_USE_OIDC + Workload
-// Identity Federation) works in CI. required_providers stays in terraform.tf.
-func writeProviderTF(dir, subscriptionID string) {
-	tf := fmt.Sprintf(`provider "azurerm" {
+// pipeline-ready block. Dropping use_cli/use_msi/use_oidc lets auth flow from the
+// environment so OIDC (ARM_USE_OIDC + Workload Identity Federation) works in CI;
+// required_providers stays in terraform.tf.
+//
+// subscription_id is mode-dependent and this is a correctness point, not cosmetic:
+// the azurerm provider only falls back to ARM_SUBSCRIPTION_ID when the argument is
+// ABSENT from config — an explicit literal always wins, silently. So in migration
+// (clone) mode, where the entire goal is retargeting to a different subscription, we
+// OMIT subscription_id and let it come from the environment. In adopt mode we pin it
+// to the source subscription being adopted in place.
+func writeProviderTF(dir, subscriptionID string, migration bool) {
+	var tf string
+	if migration {
+		// No subscription_id: the target comes from ARM_SUBSCRIPTION_ID in the
+		// environment. Hardcoding the source here would silently override it and
+		// retarget nothing (or fail auth if the pipeline SP isn't scoped to the source).
+		tf = `provider "azurerm" {
   features {}
 
-  # Auth flows from the environment: ARM_USE_OIDC=true + Workload Identity
-  # Federation in CI, or the az CLI locally. Override the subscription in CI
-  # with ARM_SUBSCRIPTION_ID.
+  # Migration (clone) mode: the TARGET subscription is supplied by the environment
+  # (ARM_SUBSCRIPTION_ID) — it is intentionally NOT hardcoded, since an explicit
+  # value would always win and defeat retargeting. Auth flows from ARM_USE_OIDC +
+  # Workload Identity Federation in CI, or the az CLI locally.
+  resource_provider_registrations = "none"
+}
+`
+	} else {
+		// Adopt-in-place: pin the source subscription. This literal is deliberate and
+		// always wins over ARM_SUBSCRIPTION_ID; to adopt into a different subscription,
+		// re-export with --migration (which drops this line).
+		tf = fmt.Sprintf(`provider "azurerm" {
+  features {}
+
+  # Adopt-in-place: pinned to the source subscription. NOTE: because this is an
+  # explicit value it always wins over ARM_SUBSCRIPTION_ID. To target a different
+  # subscription, re-export with --migration. Auth flows from ARM_USE_OIDC +
+  # Workload Identity Federation in CI, or the az CLI locally.
   subscription_id                 = %q
   resource_provider_registrations = "none"
 }
 `, subscriptionID)
+	}
 	_ = os.WriteFile(filepath.Join(dir, "provider.tf"), []byte(tf), 0o644)
 }
 

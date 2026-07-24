@@ -141,6 +141,57 @@ func TestWriteImportBlocksFromStateNoState(t *testing.T) {
 	}
 }
 
+// aztfexport leaks Go's map stringification for on-prem data-gateway references;
+// fixAztfexportGoMaps must convert it to a jsonencode object and leave normal HCL alone.
+func TestFixAztfexportGoMaps(t *testing.T) {
+	dir := t.TempDir()
+	main := `resource "azurerm_api_connection" "c" {
+  parameter_values = {
+    gateway = "map[id:/subscriptions/s/resourceGroups/rg/providers/Microsoft.Web/connectionGateways/gw name:gw type:Microsoft.Web/connectionGateways]"
+  }
+  name = "keep-me"
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if n := fixAztfexportGoMaps(dir); n != 1 {
+		t.Fatalf("fixed = %d, want 1", n)
+	}
+	out, _ := os.ReadFile(filepath.Join(dir, "main.tf"))
+	s := string(out)
+	if strings.Contains(s, `"map[`) {
+		t.Errorf("map[...] stringification not removed:\n%s", s)
+	}
+	for _, want := range []string{
+		`jsonencode({`,
+		`id = "/subscriptions/s/resourceGroups/rg/providers/Microsoft.Web/connectionGateways/gw"`,
+		`name = "gw"`,
+		`type = "Microsoft.Web/connectionGateways"`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q in:\n%s", want, s)
+		}
+	}
+	if !strings.Contains(s, `name = "keep-me"`) {
+		t.Errorf("normal attribute was disturbed:\n%s", s)
+	}
+}
+
+// parseGoMap refuses tokens that aren't key:value so a lossy value doesn't produce
+// a malformed object.
+func TestParseGoMap(t *testing.T) {
+	if pairs, ok := parseGoMap("id:a name:b type:c"); !ok || len(pairs) != 3 || pairs[0] != [2]string{"id", "a"} {
+		t.Fatalf("clean parse failed: %v ok=%v", pairs, ok)
+	}
+	if _, ok := parseGoMap("not a map at all"); ok {
+		t.Error("non-key:value content should not parse")
+	}
+	if _, ok := parseGoMap(""); ok {
+		t.Error("empty should not parse")
+	}
+}
+
 // aztfexportEnv must ALWAYS strip TF_PLUGIN_CACHE_DIR: a shared plugin cache raced by
 // aztfexport's concurrent per-worker `terraform init`s corrupts the provider binary on
 // Windows. No aztfexport invocation may inherit it.
