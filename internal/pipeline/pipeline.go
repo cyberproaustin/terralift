@@ -845,7 +845,10 @@ func redactionsMD(red []ContainerRedaction) string {
 	b.WriteString("store, a password manager, or by rotating it) — otherwise the resource ")
 	b.WriteString("will come up with a missing or empty value.\n\n")
 	if len(red) == 0 {
-		b.WriteString("_Nothing was redacted — no unambiguous secret values were present in the generated config._\n")
+		b.WriteString("_Nothing was redacted — no unambiguous secret values were present in the generated config._\n\n")
+		b.WriteString("Note: this covers values TerraLift **removed**. A required secret the cloud would ")
+		b.WriteString("not return at all (e.g. a SQL admin password) is instead flagged as a schema ")
+		b.WriteString("error in `reports/schema-errors.md` — check there too before assuming nothing is missing.\n")
 		return b.String()
 	}
 	b.WriteString("**Action legend**\n")

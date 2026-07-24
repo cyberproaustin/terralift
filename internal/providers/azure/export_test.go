@@ -193,6 +193,46 @@ func TestFixAztfexportGoMaps(t *testing.T) {
 	}
 }
 
+// ensureMssqlAdminPlaceholder injects a blank password only when login is present and
+// password absent, records it, and leaves a server that already has one alone.
+func TestEnsureMssqlAdminPlaceholder(t *testing.T) {
+	dir := t.TempDir()
+	main := `resource "azurerm_mssql_server" "needs" {
+  name                = "s1"
+  administrator_login = "sqladmin"
+  version             = "12.0"
+}
+resource "azurerm_mssql_server" "has" {
+  name                         = "s2"
+  administrator_login          = "sqladmin"
+  administrator_login_password = "already"
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reds := ensureMssqlAdminPlaceholder(dir)
+	if len(reds) != 1 || reds[0].Action != "placeholder" {
+		t.Fatalf("expected 1 placeholder redaction, got %+v", reds)
+	}
+	out, _ := os.ReadFile(filepath.Join(dir, "main.tf"))
+	s := string(out)
+	// The needs-server got exactly one password line; the has-server keeps its own.
+	if strings.Count(s, "administrator_login_password") != 2 {
+		t.Errorf("expected 2 password attributes total, got:\n%s", s)
+	}
+	if !strings.Contains(s, `administrator_login_password = "" # TerraLift`) {
+		t.Errorf("placeholder not injected:\n%s", s)
+	}
+	if !strings.Contains(s, `administrator_login_password = "already"`) {
+		t.Errorf("existing password disturbed:\n%s", s)
+	}
+	// Idempotent: a second pass injects nothing more.
+	if again := ensureMssqlAdminPlaceholder(dir); len(again) != 0 {
+		t.Errorf("second pass should inject nothing, got %+v", again)
+	}
+}
+
 // curateAztfexportSchema drops empty-enum lines and promotes bare-date timestamps.
 func TestCurateAztfexportSchema(t *testing.T) {
 	dir := t.TempDir()

@@ -183,6 +183,72 @@ func curateAztfexportSchema(dir string) int {
 	return fixed
 }
 
+// resourceHdrRe captures the type of a `resource "type" "name" {` block header.
+var resourceHdrRe = regexp.MustCompile(`^resource\s+"([^"]+)"\s+"[^"]+"`)
+
+// ensureMssqlAdminPlaceholder injects a blank administrator_login_password into every
+// azurerm_mssql_server that has an administrator_login but no password — the password
+// is a secret aztfexport cannot retrieve, so the resource otherwise ships missing a
+// REQUIRED argument and fails `terraform validate`. The placeholder makes it valid and
+// is recorded as a redaction so reports/redactions.md tells the operator to supply the
+// real value (rather than the report claiming nothing was removed). Returns the
+// placeholder redactions. Only the clear login-present/password-absent case is handled;
+// an Azure-AD-only server (neither present) is left for the schema-errors report to flag.
+func ensureMssqlAdminPlaceholder(dir string) []hcl.Redaction {
+	p := filepath.Join(dir, "main.tf")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return nil
+	}
+	lines := strings.Split(string(data), "\n")
+	var reds []hcl.Redaction
+	type insert struct {
+		at   int
+		text string
+	}
+	var inserts []insert
+
+	depth := 0
+	inServer := false
+	startDepth := 0
+	loginLine, loginIndent := -1, ""
+	sawPassword := false
+	for i, line := range lines {
+		if !inServer {
+			if m := resourceHdrRe.FindStringSubmatch(line); m != nil && m[1] == "azurerm_mssql_server" {
+				inServer, startDepth, loginLine, sawPassword = true, depth, -1, false
+			}
+		} else if depth == startDepth+1 { // only the server's own top-level attributes
+			if m := schemaAttrRe.FindStringSubmatch(line); m != nil {
+				switch m[2] {
+				case "administrator_login":
+					loginLine, loginIndent = i, m[1]
+				case "administrator_login_password":
+					sawPassword = true
+				}
+			}
+		}
+		depth += hcl.BraceDelta(line)
+		if inServer && depth <= startDepth {
+			if loginLine >= 0 && !sawPassword {
+				inserts = append(inserts, insert{at: loginLine, text: loginIndent + `administrator_login_password = "" # TerraLift: required but not retrievable — supply before apply (see reports/redactions.md)`})
+				reds = append(reds, hcl.Redaction{Resource: "azurerm_mssql_server", Attr: "administrator_login_password", Action: "placeholder"})
+			}
+			inServer = false
+		}
+	}
+	if len(inserts) == 0 {
+		return nil
+	}
+	// Apply from the bottom up so earlier indices stay valid.
+	sort.Slice(inserts, func(a, b int) bool { return inserts[a].at > inserts[b].at })
+	for _, ins := range inserts {
+		lines = append(lines[:ins.at+1], append([]string{ins.text}, lines[ins.at+1:]...)...)
+	}
+	_ = os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o644)
+	return reds
+}
+
 // mappingEntry is one row of aztfexport's aztfexportResourceMapping.json:
 // the key is the Azure resource id; resource_id is the import id (may alias a
 // parent for property sub-resources); resource_name is the TF label we rewrite.
@@ -382,6 +448,13 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 	// timestamps) so the generated config passes `terraform validate`.
 	if n := curateAztfexportSchema(dir); n > 0 {
 		run.Log.Info("Export", "%s: curated %d schema violation(s) in main.tf", rg, n)
+	}
+
+	// 4b'''. inject a placeholder for the unretrievable SQL admin password (required
+	// arg) and record it so redactions.md tells the operator to supply it.
+	if pr := ensureMssqlAdminPlaceholder(dir); len(pr) > 0 {
+		redactions = append(redactions, pr...)
+		run.Log.Info("Export", "%s: %d SQL server(s) need an admin password supplied before apply (see redactions.md)", rg, len(pr))
 	}
 
 	// The addresses actually authored in the generated HCL. Computed here (before the
