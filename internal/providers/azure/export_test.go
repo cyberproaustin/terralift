@@ -178,6 +178,38 @@ func TestFixAztfexportGoMaps(t *testing.T) {
 	}
 }
 
+// curateAztfexportSchema drops empty-enum lines and promotes bare-date timestamps.
+func TestCurateAztfexportSchema(t *testing.T) {
+	dir := t.TempDir()
+	main := `resource "azurerm_windows_web_app" "w" {
+  site_config {
+    ip_restriction_default_action     = ""
+    scm_ip_restriction_default_action = "Deny"
+  }
+}
+resource "azurerm_logic_app_trigger_recurrence" "r" {
+  start_time = "2024-11-14"
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if n := curateAztfexportSchema(dir); n != 2 {
+		t.Fatalf("fixed = %d, want 2", n)
+	}
+	s, _ := os.ReadFile(filepath.Join(dir, "main.tf"))
+	out := string(s)
+	if strings.Contains(out, `ip_restriction_default_action     = ""`) {
+		t.Errorf("empty-enum line should be dropped:\n%s", out)
+	}
+	if !strings.Contains(out, `scm_ip_restriction_default_action = "Deny"`) {
+		t.Errorf("non-empty enum must be preserved:\n%s", out)
+	}
+	if !strings.Contains(out, `start_time = "2024-11-14T00:00:00Z"`) {
+		t.Errorf("bare date not promoted to RFC3339:\n%s", out)
+	}
+}
+
 // parseGoMap refuses tokens that aren't key:value so a lossy value doesn't produce
 // a malformed object.
 func TestParseGoMap(t *testing.T) {

@@ -133,6 +133,56 @@ func parseGoMap(inner string) ([][2]string, bool) {
 	return pairs, len(pairs) > 0
 }
 
+// schemaAttrRe matches a `  attr = "value"` HCL line (any depth) so curation can
+// inspect the attribute name + literal value.
+var schemaAttrRe = regexp.MustCompile(`^(\s*)([A-Za-z0-9_]+)(\s*=\s*)"([^"]*)"(.*)$`)
+
+// bareDateRe matches a YYYY-MM-DD date with no time component.
+var bareDateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+
+// emptyEnumAttrs are enum attributes aztfexport sometimes emits as "" (it couldn't
+// read the live value). "" is not a valid enum member and fails `terraform validate`;
+// omitting the line lets the provider apply its documented default instead.
+var emptyEnumAttrs = map[string]bool{
+	"ip_restriction_default_action":     true,
+	"scm_ip_restriction_default_action": true,
+}
+
+// curateAztfexportSchema fixes static schema violations aztfexport bakes into main.tf,
+// so the generated config passes `terraform validate`: it drops empty-enum lines and
+// promotes bare-date timestamps to RFC3339. Returns the number of lines fixed.
+func curateAztfexportSchema(dir string) int {
+	p := filepath.Join(dir, "main.tf")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return 0
+	}
+	lines := strings.Split(string(data), "\n")
+	out := make([]string, 0, len(lines))
+	fixed := 0
+	for _, line := range lines {
+		if m := schemaAttrRe.FindStringSubmatch(line); m != nil {
+			attr, val := m[2], m[4]
+			// Drop `xxx_default_action = ""` — invalid enum; provider default applies.
+			if val == "" && emptyEnumAttrs[attr] {
+				fixed++
+				continue
+			}
+			// `start_time = "2024-11-14"` -> RFC3339 so the timestamp() type accepts it.
+			if attr == "start_time" && bareDateRe.MatchString(val) {
+				out = append(out, m[1]+attr+m[3]+`"`+val+`T00:00:00Z"`+m[5])
+				fixed++
+				continue
+			}
+		}
+		out = append(out, line)
+	}
+	if fixed > 0 {
+		_ = os.WriteFile(p, []byte(strings.Join(out, "\n")), 0o644)
+	}
+	return fixed
+}
+
 // mappingEntry is one row of aztfexport's aztfexportResourceMapping.json:
 // the key is the Azure resource id; resource_id is the import id (may alias a
 // parent for property sub-resources); resource_name is the TF label we rewrite.
@@ -328,6 +378,12 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 		run.Log.Info("Export", "%s: repaired %d Go-map-stringified attribute(s) in main.tf -> jsonencode", rg, n)
 	}
 
+	// 4b''. fix static schema violations aztfexport bakes in (empty enums, bare-date
+	// timestamps) so the generated config passes `terraform validate`.
+	if n := curateAztfexportSchema(dir); n > 0 {
+		run.Log.Info("Export", "%s: curated %d schema violation(s) in main.tf", rg, n)
+	}
+
 	// The addresses actually authored in the generated HCL. Computed here (before the
 	// import blocks) so import.tf can be intersected against it: aztfexport runs with
 	// -k (tolerate partial failures), so a resource could land in state but not in the
@@ -511,6 +567,18 @@ func excludedReason(tfType, resourceID string) string {
 		"azurerm_storage_data_lake_gen2_filesystem",
 		"azurerm_storage_data_lake_gen2_path":
 		return "data-plane: storage content"
+	case "azurerm_app_service_certificate":
+		// The cert material (pfx_blob / key_vault_secret_id) is data-plane and not
+		// retrievable via the control-plane export, so aztfexport ships the resource with
+		// neither — a block that fails `terraform validate` ("Invalid combination of
+		// arguments"). Exclude it rather than ship a resource that cannot apply; a user
+		// who wants it managed supplies the pfx/KV reference by hand.
+		return "data-plane: app service certificate material not retrievable"
+	case "azurerm_mssql_server_vulnerability_assessment":
+		// Requires storage_container_path, which the export can't supply (it comes back
+		// empty and fails validation). Largely legacy in current Azure — exclude rather
+		// than ship a broken required-field resource.
+		return "legacy/unsatisfiable: empty required storage_container_path"
 	case "azurerm_role_assignment", "azurerm_role_definition":
 		// RBAC is authored authoritatively by generateRoleAssignments -> roleassignments.tf
 		// (with its own import blocks). Onboarding it here too would double-manage the same
