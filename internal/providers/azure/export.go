@@ -328,7 +328,7 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 			continue
 		}
 		kept = append(kept, k)
-		addrsIn = append(addrsIn, naming.Address{Type: e.ResourceType, Base: bornName(k)})
+		addrsIn = append(addrsIn, naming.Address{Type: e.ResourceType, Base: containerQualify(bornName(k), rg)})
 	}
 	if len(kept) == 0 {
 		run.Log.Info("Export", "%s: all %d resource(s) excluded (data-plane)", rg, len(excluded))
@@ -642,6 +642,26 @@ func writeProviderTF(dir, subscriptionID string, migration bool) {
 `, subscriptionID)
 	}
 	_ = os.WriteFile(filepath.Join(dir, "provider.tf"), []byte(tf), 0o644)
+}
+
+// genericLeaf are singleton child-resource leaf names Azure reuses across every
+// parent (e.g. a storage account's queueServices/default, an encryptionProtector's
+// /current). bornName reduces them to the same bare label in EVERY resource group, so
+// two container exports collide on `<type>.default` when merged into one state.
+var genericLeaf = map[string]bool{
+	"default": true, "current": true, "resource": true,
+}
+
+// containerQualify prefixes a generic/non-distinctive born label with the sanitized
+// container (resource group) name so it is unique across containers — a merge of two
+// container stacks no longer hard-collides on `<type>.default`. Distinctive names
+// (a storage account's own name, a web app's name) are left untouched. See MigrationRule
+// / the one-stack-per-container model: this makes an optional cross-container merge safe.
+func containerQualify(base, container string) string {
+	if genericLeaf[base] {
+		return naming.Sanitize(container) + "_" + base
+	}
+	return base
 }
 
 // bornName derives a born-correct TF label from the last segment of an Azure

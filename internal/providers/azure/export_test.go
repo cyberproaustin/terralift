@@ -41,6 +41,21 @@ func TestExcludedReason(t *testing.T) {
 	}
 }
 
+// containerQualify prefixes generic singleton leaves (default/current) with the RG so
+// two container exports don't collide on `<type>.default` when merged; distinctive
+// names stay as-is.
+func TestContainerQualify(t *testing.T) {
+	if got := containerQualify("default", "LabResource"); got != "labresource_default" {
+		t.Errorf("generic leaf: got %q, want labresource_default", got)
+	}
+	if got := containerQualify("current", "IRNowResources"); got != "irnowresources_current" {
+		t.Errorf("generic leaf: got %q, want irnowresources_current", got)
+	}
+	if got := containerQualify("sftpstg123", "LabResource"); got != "sftpstg123" {
+		t.Errorf("distinctive name should be untouched, got %q", got)
+	}
+}
+
 func TestBornName(t *testing.T) {
 	cases := map[string]string{
 		"/subscriptions/s/resourceGroups/rg-bva-mgmt-eus2-dev":                                 "rg_bva_mgmt_eus2_dev",
