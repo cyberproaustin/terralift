@@ -58,7 +58,7 @@ func Reconcile(ctx context.Context, run *core.Run, inv *model.Inventory, export 
 	}
 	cov := reconcile.Coverage(enumIDs, exported, excluded, meta)
 	_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "coverage.json"), cov)
-	writeMarkdown(filepath.Join(run.Paths.Reports, "coverage.md"), coverageMD(cov))
+	writeMarkdown(filepath.Join(run.Paths.Reports, "coverage.md"), coverageMD(cov, referencedGapIDs(cov.Missing, export)))
 	run.Log.Info("Reconcile", "coverage: %d/%d considered exported (%.1f%%), %d excluded, %d gap",
 		cov.Covered, cov.Considered, cov.CoveragePct, cov.Excluded, cov.Gap)
 
@@ -649,11 +649,22 @@ func manualFixupMD(f []FixupFinding) string {
 	return b.String()
 }
 
-func coverageMD(c reconcile.CoverageReport) string {
+// refMark returns a warning suffix when a gap resource's id is referenced by something
+// that DID export — its absence will break that dependent resource at apply time.
+func refMark(refd map[string]bool, id string) string {
+	if refd[id] {
+		return "  ⚠ **referenced by exported config** — its absence will break a dependent resource"
+	}
+	return ""
+}
+
+func coverageMD(c reconcile.CoverageReport, refd map[string]bool) string {
 	var b strings.Builder
 	b.WriteString("# Coverage Gap Report (control-plane only)\n\n")
 	fmt.Fprintf(&b, "- Enumerated: **%d**\n- Considered (enumerated − excluded): **%d**\n- Of those, exported: **%d** (**%.1f%%**)\n- Intentionally excluded (managed/default/noise): **%d**\n- Gap: **%d**\n\n",
 		c.Enumerated, c.Considered, c.Covered, c.CoveragePct, c.Excluded, c.Gap)
+	b.WriteString("A gap marked ⚠ is referenced by ID from a resource that DID export, so it is not ")
+	b.WriteString("safe to ignore — resolve it or the dependent resource fails at apply.\n\n")
 	// A gap has two very different causes, and conflating them hides a permissions
 	// problem: either no Terraform type exists for the resource (nothing to do), or we
 	// resolved a type and the export failed anyway — usually because the principal
@@ -685,19 +696,50 @@ func coverageMD(c reconcile.CoverageReport) string {
 		b.WriteString("**To see the exact reason per resource**, read `aztfexport-map.log` in that ")
 		b.WriteString("group's export directory (TerraLift writes it whenever a group has gaps), or ")
 		b.WriteString("re-run with `-v`. If throttling looks likely, lower ")
-		b.WriteString("`TERRALIFT_EXPORT_PARALLELISM` (default 3).\n\n")
+		b.WriteString("`TERRALIFT_EXPORT_PARALLELISM` (default 1).\n\n")
 		for _, m := range failed {
-			fmt.Fprintf(&b, "- `%s` %s → `%s`\n", m.Type, m.Name, m.TFType)
+			fmt.Fprintf(&b, "- `%s` %s → `%s`%s\n", m.Type, m.Name, m.TFType, refMark(refd, m.ID))
 		}
 		b.WriteString("\n")
 	}
 	if len(unsupported) > 0 {
 		b.WriteString("## Unsupported types (no Terraform mapping)\n\n")
 		for _, m := range unsupported {
-			fmt.Fprintf(&b, "- `%s` %s\n", m.Type, m.Name)
+			fmt.Fprintf(&b, "- `%s` %s%s\n", m.Type, m.Name, refMark(refd, m.ID))
 		}
 	}
 	return b.String()
+}
+
+// referencedGapIDs returns the set of gap resource ids that appear literally in the
+// exported HCL — i.e. a gap that a resource which DID export depends on by id
+// (an on-prem connectiongateway referenced by an api_connection, the master db
+// referenced by an auditing policy). Case-insensitive, matching the coverage set-diff.
+func referencedGapIDs(missing []reconcile.MissingResource, export *provider.ExportResult) map[string]bool {
+	if len(missing) == 0 || export == nil {
+		return nil
+	}
+	var sb strings.Builder
+	for _, c := range export.Containers {
+		files, _ := os.ReadDir(c.Dir)
+		for _, f := range files {
+			if f.IsDir() || !strings.HasSuffix(f.Name(), ".tf") {
+				continue
+			}
+			if data, err := os.ReadFile(filepath.Join(c.Dir, f.Name())); err == nil {
+				sb.Write(data)
+				sb.WriteByte('\n')
+			}
+		}
+	}
+	hay := strings.ToLower(sb.String())
+	out := map[string]bool{}
+	for _, m := range missing {
+		if m.ID != "" && strings.Contains(hay, strings.ToLower(m.ID)) {
+			out[m.ID] = true
+		}
+	}
+	return out
 }
 
 func secretsReviewMD(sr reconcile.SecretsReview) string {
