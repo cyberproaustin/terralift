@@ -13,3 +13,6 @@ artifacts/
 
 # generated build/seed artifacts
 *.zip
+
+# local code-review artifacts (not part of the project)
+.review/
