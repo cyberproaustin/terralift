@@ -41,6 +41,21 @@ func TestExcludedReason(t *testing.T) {
 	}
 }
 
+// containerQualify prefixes generic singleton leaves (default/current) with the RG so
+// two container exports don't collide on `<type>.default` when merged; distinctive
+// names stay as-is.
+func TestContainerQualify(t *testing.T) {
+	if got := containerQualify("default", "LabResource"); got != "labresource_default" {
+		t.Errorf("generic leaf: got %q, want labresource_default", got)
+	}
+	if got := containerQualify("current", "IRNowResources"); got != "irnowresources_current" {
+		t.Errorf("generic leaf: got %q, want irnowresources_current", got)
+	}
+	if got := containerQualify("sftpstg123", "LabResource"); got != "sftpstg123" {
+		t.Errorf("distinctive name should be untouched, got %q", got)
+	}
+}
+
 func TestBornName(t *testing.T) {
 	cases := map[string]string{
 		"/subscriptions/s/resourceGroups/rg-bva-mgmt-eus2-dev":                                 "rg_bva_mgmt_eus2_dev",
@@ -138,6 +153,129 @@ func TestWriteImportBlocksFromStateNoState(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(dir, "import.tf")); statErr == nil {
 		t.Error("import.tf written when there was no state")
+	}
+}
+
+// aztfexport leaks Go's map stringification for on-prem data-gateway references;
+// fixAztfexportGoMaps must convert it to a jsonencode object and leave normal HCL alone.
+func TestFixAztfexportGoMaps(t *testing.T) {
+	dir := t.TempDir()
+	main := `resource "azurerm_api_connection" "c" {
+  parameter_values = {
+    gateway = "map[id:/subscriptions/s/resourceGroups/rg/providers/Microsoft.Web/connectionGateways/gw name:gw type:Microsoft.Web/connectionGateways]"
+  }
+  name = "keep-me"
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if n := fixAztfexportGoMaps(dir); n != 1 {
+		t.Fatalf("fixed = %d, want 1", n)
+	}
+	out, _ := os.ReadFile(filepath.Join(dir, "main.tf"))
+	s := string(out)
+	if strings.Contains(s, `"map[`) {
+		t.Errorf("map[...] stringification not removed:\n%s", s)
+	}
+	for _, want := range []string{
+		`jsonencode({`,
+		`id = "/subscriptions/s/resourceGroups/rg/providers/Microsoft.Web/connectionGateways/gw"`,
+		`name = "gw"`,
+		`type = "Microsoft.Web/connectionGateways"`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q in:\n%s", want, s)
+		}
+	}
+	if !strings.Contains(s, `name = "keep-me"`) {
+		t.Errorf("normal attribute was disturbed:\n%s", s)
+	}
+}
+
+// ensureMssqlAdminPlaceholder injects a blank password only when login is present and
+// password absent, records it, and leaves a server that already has one alone.
+func TestEnsureMssqlAdminPlaceholder(t *testing.T) {
+	dir := t.TempDir()
+	main := `resource "azurerm_mssql_server" "needs" {
+  name                = "s1"
+  administrator_login = "sqladmin"
+  version             = "12.0"
+}
+resource "azurerm_mssql_server" "has" {
+  name                         = "s2"
+  administrator_login          = "sqladmin"
+  administrator_login_password = "already"
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reds := ensureMssqlAdminPlaceholder(dir)
+	if len(reds) != 1 || reds[0].Action != "placeholder" {
+		t.Fatalf("expected 1 placeholder redaction, got %+v", reds)
+	}
+	out, _ := os.ReadFile(filepath.Join(dir, "main.tf"))
+	s := string(out)
+	// The needs-server got exactly one password line; the has-server keeps its own.
+	if strings.Count(s, "administrator_login_password") != 2 {
+		t.Errorf("expected 2 password attributes total, got:\n%s", s)
+	}
+	if !strings.Contains(s, `administrator_login_password = "" # TerraLift`) {
+		t.Errorf("placeholder not injected:\n%s", s)
+	}
+	if !strings.Contains(s, `administrator_login_password = "already"`) {
+		t.Errorf("existing password disturbed:\n%s", s)
+	}
+	// Idempotent: a second pass injects nothing more.
+	if again := ensureMssqlAdminPlaceholder(dir); len(again) != 0 {
+		t.Errorf("second pass should inject nothing, got %+v", again)
+	}
+}
+
+// curateAztfexportSchema drops empty-enum lines and promotes bare-date timestamps.
+func TestCurateAztfexportSchema(t *testing.T) {
+	dir := t.TempDir()
+	main := `resource "azurerm_windows_web_app" "w" {
+  site_config {
+    ip_restriction_default_action     = ""
+    scm_ip_restriction_default_action = "Deny"
+  }
+}
+resource "azurerm_logic_app_trigger_recurrence" "r" {
+  start_time = "2024-11-14"
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if n := curateAztfexportSchema(dir); n != 2 {
+		t.Fatalf("fixed = %d, want 2", n)
+	}
+	s, _ := os.ReadFile(filepath.Join(dir, "main.tf"))
+	out := string(s)
+	if strings.Contains(out, `ip_restriction_default_action     = ""`) {
+		t.Errorf("empty-enum line should be dropped:\n%s", out)
+	}
+	if !strings.Contains(out, `scm_ip_restriction_default_action = "Deny"`) {
+		t.Errorf("non-empty enum must be preserved:\n%s", out)
+	}
+	if !strings.Contains(out, `start_time = "2024-11-14T00:00:00Z"`) {
+		t.Errorf("bare date not promoted to RFC3339:\n%s", out)
+	}
+}
+
+// parseGoMap refuses tokens that aren't key:value so a lossy value doesn't produce
+// a malformed object.
+func TestParseGoMap(t *testing.T) {
+	if pairs, ok := parseGoMap("id:a name:b type:c"); !ok || len(pairs) != 3 || pairs[0] != [2]string{"id", "a"} {
+		t.Fatalf("clean parse failed: %v ok=%v", pairs, ok)
+	}
+	if _, ok := parseGoMap("not a map at all"); ok {
+		t.Error("non-key:value content should not parse")
+	}
+	if _, ok := parseGoMap(""); ok {
+		t.Error("empty should not parse")
 	}
 }
 

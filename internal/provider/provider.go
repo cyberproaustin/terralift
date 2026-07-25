@@ -97,9 +97,15 @@ type ProviderTemplates struct {
 	BackendTF string
 	Pipeline  string
 	// MigrationAttrs maps HCL attributes that pin a resource to its source scope
-	// (e.g. location, resource_group_name, project) to the migration variable they
-	// become in clone mode, so generated config re-targets to a new environment.
+	// (e.g. location, project) to the migration variable they become in clone mode,
+	// so generated config re-targets to a new environment.
 	MigrationAttrs map[string]string
+	// MigrationContainerRefAttr/Type rewrite a container-scoping attribute in clone
+	// mode to reference the container resource in the same stack rather than a bare
+	// variable — e.g. Azure resource_group_name -> azurerm_resource_group.<label>.name
+	// — so name_prefix/suffix reaches every resource consistently. Empty to disable.
+	MigrationContainerRefAttr string
+	MigrationContainerRefType string
 }
 
 // --- registry -------------------------------------------------------------

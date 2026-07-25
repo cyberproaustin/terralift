@@ -58,7 +58,7 @@ func Reconcile(ctx context.Context, run *core.Run, inv *model.Inventory, export 
 	}
 	cov := reconcile.Coverage(enumIDs, exported, excluded, meta)
 	_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "coverage.json"), cov)
-	writeMarkdown(filepath.Join(run.Paths.Reports, "coverage.md"), coverageMD(cov))
+	writeMarkdown(filepath.Join(run.Paths.Reports, "coverage.md"), coverageMD(cov, referencedGapIDs(cov.Missing, export)))
 	run.Log.Info("Reconcile", "coverage: %d/%d considered exported (%.1f%%), %d excluded, %d gap",
 		cov.Covered, cov.Considered, cov.CoveragePct, cov.Excluded, cov.Gap)
 
@@ -112,11 +112,26 @@ func Reconcile(ctx context.Context, run *core.Run, inv *model.Inventory, export 
 		// Migration (clone) mode: re-target scope-pinning attributes to variables,
 		// drop the source import blocks, and emit variables.tf + tfvars example.
 		if run.Config.Migration {
-			migrateStack(run, dst, c.ConfigFiles, tmpl.MigrationAttrs)
+			migrateStack(run, dst, c.ConfigFiles, tmpl.MigrationAttrs, tmpl.MigrationContainerRefAttr, tmpl.MigrationContainerRefType)
 		}
 		stacks++
 	}
 	run.Log.Info("Reconcile", "layout: %d live stack(s) -> %s", stacks, filepath.Join(run.Paths.Repo, "live"))
+
+	// --- manual-fixup report (migration only): reference rewiring only re-targets
+	// top-level scope attributes. Resource IDs embedded deeper — a Logic App
+	// managed_api_id, a $connections JSON blob, a cross-scope action_group id — keep a
+	// literal source subscription and CANNOT be safely auto-rewritten (they 404 in the
+	// target). Flag every one so the operator retargets them before applying the clone,
+	// instead of discovering it at apply time. ---
+	if run.Config.Migration {
+		fixups := scanEmbeddedScopeLiterals(run.Paths.Repo)
+		_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "manual-fixup.json"), fixups)
+		writeMarkdown(filepath.Join(run.Paths.Reports, "manual-fixup.md"), manualFixupMD(fixups))
+		if len(fixups) > 0 {
+			run.Log.Warn("Reconcile", "migration: %d embedded source-scope literal(s) need manual retargeting before apply — see reports/manual-fixup.md", len(fixups))
+		}
+	}
 
 	// --- secrets review: app config SHIPS (it is the point of onboarding to IaC),
 	// so flag secret-looking entries for the operator to relocate to a managed
@@ -178,11 +193,16 @@ func Reconcile(ctx context.Context, run *core.Run, inv *model.Inventory, export 
 // global-uniqueness in the target, the source import blocks are dropped (a clone
 // creates fresh, it does not adopt the source ids), and variables.tf +
 // terraform.tfvars.example are emitted seeded with the source values.
-func migrateStack(run *core.Run, dst string, configFiles []string, attrs map[string]string) {
-	if len(attrs) == 0 {
+func migrateStack(run *core.Run, dst string, configFiles []string, attrs map[string]string, containerRefAttr, containerRefType string) {
+	if len(attrs) == 0 && containerRefAttr == "" {
 		return
 	}
-	rule := reconcile.MigrationRule{AttrToVar: attrs, WrapName: true}
+	rule := reconcile.MigrationRule{
+		AttrToVar:        attrs,
+		WrapName:         true,
+		ContainerRefAttr: containerRefAttr,
+		ContainerRefType: containerRefType,
+	}
 	defaults := map[string]string{} // migration var -> source value (for the tfvars example)
 
 	// Re-target both the resource config and the provider config (region/project).
@@ -261,29 +281,33 @@ func rewireStack(stackDir string, configFiles []string, addrByID map[string]stri
 	return total
 }
 
-// Correctness (Phase 5): terraform plan round-trip oracle per live stack. In
-// hcl-only/discovery mode there is no state to round-trip -> n/a (honest).
+// stackSchema holds the terraform-validate errors found in one live stack.
+type stackSchema struct {
+	Stack string    `json:"stack"`
+	Diags []tf.Diag `json:"diags"`
+}
+
+// Correctness (Phase 5): two oracles per live stack, both run in a backend-free
+// scratch copy after a single provider init:
+//  1. `terraform validate` — a STATIC SCHEMA GATE that runs in BOTH modes and catches
+//     missing-required-argument / invalid-enum / bad-timestamp errors that a migration
+//     (hcl-only) export would otherwise ship unchecked (-> reports/schema-errors.md).
+//  2. `terraform plan` round-trip — import mode only; hcl-only has no state to
+//     round-trip, so that half stays n/a (honest).
 func Correctness(ctx context.Context, run *core.Run) error {
-	if run.Config.HCLOnly {
-		rep := map[string]any{
-			"status": "n/a-hcl-only",
-			"note":   "Discovery mode: no state imported, so there is nothing to round-trip. Run in import mode (apply the born-correct import blocks) to enable the plan round-trip oracle.",
-		}
-		_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "correctness.json"), rep)
-		writeMarkdown(filepath.Join(run.Paths.Reports, "correctness.md"), "# Correctness (round-trip)\n\nStatus: **n/a (hcl-only)** — no state to round-trip. Apply the import blocks (import mode) to enable the oracle.\n")
-		run.Log.Info("Correctness", "status=n/a (hcl-only; no state to round-trip)")
-		return nil
-	}
 	liveRoot := filepath.Join(run.Paths.Repo, "live")
 	entries, _ := os.ReadDir(liveRoot)
+	roundTrip := !run.Config.HCLOnly
+
 	clean, remainder, failed := 0, 0, 0
+	var schemaStacks []stackSchema
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
-		// Plan in a backend-free scratch copy: the oracle checks plan-cleanliness,
-		// not state storage, so the reconciled backend.tf (which would demand a
-		// -backend-config) must not block it.
+		// Work in a backend-free scratch copy: the oracles check schema + plan
+		// cleanliness, not state storage, so the reconciled backend.tf (which would
+		// demand a -backend-config) must not block them.
 		scratch, err := oracleStackCopy(filepath.Join(liveRoot, e.Name()))
 		if err != nil {
 			failed++
@@ -297,25 +321,51 @@ func Correctness(ctx context.Context, run *core.Run) error {
 			os.RemoveAll(scratch)
 			continue
 		}
-		planFile := filepath.Join(scratch, "tl.plan")
-		if out, err := r.Plan(ctx, planFile); err != nil {
-			run.Log.Warn("Correctness", "plan failed in %s: %v", e.Name(), err)
-			run.Log.Verbose("Correctness", "%s", tailStr(out, 25))
-			failed++
-			os.RemoveAll(scratch)
-			continue
+
+		// (1) schema-validation gate — both modes. Reuses the single init above.
+		if js, err := r.ValidateJSON(ctx); err != nil {
+			run.Log.Warn("Correctness", "validate failed in %s: %v", e.Name(), err)
+		} else if diags, ok := tf.ParseValidateErrors([]byte(js)); ok && len(diags) > 0 {
+			schemaStacks = append(schemaStacks, stackSchema{Stack: e.Name(), Diags: diags})
 		}
-		if js, err := r.ShowJSON(ctx, planFile); err != nil {
-			run.Log.Warn("Correctness", "show failed in %s: %v", e.Name(), err)
-			failed++
-		} else if rt, err := tf.ParseRoundTrip([]byte(js)); err != nil {
-			run.Log.Warn("Correctness", "plan JSON parse failed in %s: %v", e.Name(), err)
-			failed++
-		} else {
-			clean += len(rt.Clean)
-			remainder += len(rt.Drift)
+
+		// (2) plan round-trip — import mode only.
+		if roundTrip {
+			planFile := filepath.Join(scratch, "tl.plan")
+			if out, err := r.Plan(ctx, planFile); err != nil {
+				run.Log.Warn("Correctness", "plan failed in %s: %v", e.Name(), err)
+				run.Log.Verbose("Correctness", "%s", tailStr(out, 25))
+				failed++
+				os.RemoveAll(scratch)
+				continue
+			}
+			if js, err := r.ShowJSON(ctx, planFile); err != nil {
+				run.Log.Warn("Correctness", "show failed in %s: %v", e.Name(), err)
+				failed++
+			} else if rt, err := tf.ParseRoundTrip([]byte(js)); err != nil {
+				run.Log.Warn("Correctness", "plan JSON parse failed in %s: %v", e.Name(), err)
+				failed++
+			} else {
+				clean += len(rt.Clean)
+				remainder += len(rt.Drift)
+			}
 		}
 		os.RemoveAll(scratch)
+	}
+
+	// --- schema-errors report (both modes) ---
+	writeSchemaReport(run, schemaStacks)
+
+	// --- correctness (round-trip) report ---
+	if !roundTrip {
+		rep := map[string]any{
+			"status": "n/a-hcl-only",
+			"note":   "Discovery/migration mode: no state imported, so there is nothing to round-trip. See schema-errors.md for the static validation result. Run in import mode to enable the plan round-trip oracle.",
+		}
+		_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "correctness.json"), rep)
+		writeMarkdown(filepath.Join(run.Paths.Reports, "correctness.md"), "# Correctness (round-trip)\n\nStatus: **n/a (hcl-only)** — no state to round-trip. See `reports/schema-errors.md` for the static `terraform validate` result; apply the import blocks (import mode) to enable the plan oracle.\n")
+		run.Log.Info("Correctness", "status=n/a (hcl-only; no state to round-trip)")
+		return nil
 	}
 	status := "ran"
 	if failed > 0 {
@@ -327,6 +377,45 @@ func Correctness(ctx context.Context, run *core.Run) error {
 		fmt.Sprintf("# Correctness (round-trip)\n\n- Status: **%s**\n- Plan-clean: **%d**\n- Remainder (drift): **%d**\n- Failed stacks: **%d**\n", status, clean, remainder, failed))
 	run.Log.Info("Correctness", "status=%s plan-clean=%d remainder=%d failed=%d", status, clean, remainder, failed)
 	return nil
+}
+
+// writeSchemaReport emits reports/schema-errors.md + .json from the per-stack
+// terraform-validate errors. A non-empty result is a hard problem (the config will
+// not apply), so it logs at WARN and points the operator at the report — the same
+// treatment coverage/secrets get, instead of the user discovering it at apply time.
+func writeSchemaReport(run *core.Run, stacks []stackSchema) {
+	_ = core.WriteJSON(filepath.Join(run.Paths.Reports, "schema-errors.json"), stacks)
+	total := 0
+	for _, s := range stacks {
+		total += len(s.Diags)
+	}
+	var b strings.Builder
+	b.WriteString("# Schema validation (`terraform validate`)\n\n")
+	b.WriteString("Every generated stack is checked with `terraform validate` (no backend, no ")
+	b.WriteString("cloud credentials, no state) so static schema errors — missing required ")
+	b.WriteString("arguments, invalid enum values, malformed timestamps — are caught here ")
+	b.WriteString("instead of at `terraform apply`.\n\n")
+	if total == 0 {
+		b.WriteString("Status: **clean** — no schema errors.\n")
+		writeMarkdown(filepath.Join(run.Paths.Reports, "schema-errors.md"), b.String())
+		run.Log.Info("Correctness", "schema validation: clean")
+		return
+	}
+	fmt.Fprintf(&b, "Status: **%d error%s across %d stack(s)** — this config will NOT apply until these are resolved.\n\n", total, plural(total, "", "s"), len(stacks))
+	for _, s := range stacks {
+		fmt.Fprintf(&b, "## `%s`\n\n", s.Stack)
+		for _, d := range s.Diags {
+			loc := ""
+			if d.File != "" {
+				loc = fmt.Sprintf(" (`%s:%d`)", d.File, d.Line)
+			}
+			detail := strings.TrimSpace(strings.ReplaceAll(d.Detail, "\n", " "))
+			fmt.Fprintf(&b, "- **%s**%s — %s\n", d.Summary, loc, detail)
+		}
+		b.WriteString("\n")
+	}
+	writeMarkdown(filepath.Join(run.Paths.Reports, "schema-errors.md"), b.String())
+	run.Log.Warn("Correctness", "schema validation: %d error(s) across %d stack(s) — the config will not apply; see reports/schema-errors.md", total, len(stacks))
 }
 
 // Package (Phase 6): zip repo/ + reports/ into package/onboarding.zip. Close
@@ -488,11 +577,94 @@ func stripBackendBlocks(src string) (string, int) {
 	return strings.Join(out, "\n"), removed
 }
 
-func coverageMD(c reconcile.CoverageReport) string {
+// FixupFinding is one embedded source-scope literal that migration could not rewrite.
+type FixupFinding struct {
+	Stack   string `json:"stack"`
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Literal string `json:"literal"`
+}
+
+// subLiteralRe matches an embedded `/subscriptions/<guid>/...` ARM id inside HCL.
+var subLiteralRe = regexp.MustCompile(`/subscriptions/[0-9a-fA-F-]{36}/[^"\s]*`)
+
+// scanEmbeddedScopeLiterals walks every generated .tf under repo/live (except import.tf,
+// whose literal ids are intentional and dropped in migration anyway) and reports each
+// embedded subscription-scoped ARM id still present — in a clone none should be
+// hardcoded; they belong to the source and will not resolve in the target.
+func scanEmbeddedScopeLiterals(repo string) []FixupFinding {
+	liveRoot := filepath.Join(repo, "live")
+	stacks, _ := os.ReadDir(liveRoot)
+	var out []FixupFinding
+	for _, st := range stacks {
+		if !st.IsDir() {
+			continue
+		}
+		files, _ := os.ReadDir(filepath.Join(liveRoot, st.Name()))
+		for _, f := range files {
+			if f.IsDir() || !strings.HasSuffix(f.Name(), ".tf") || f.Name() == "import.tf" {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(liveRoot, st.Name(), f.Name()))
+			if err != nil {
+				continue
+			}
+			for i, line := range strings.Split(string(data), "\n") {
+				for _, lit := range subLiteralRe.FindAllString(line, -1) {
+					out = append(out, FixupFinding{Stack: st.Name(), File: f.Name(), Line: i + 1, Literal: lit})
+				}
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Stack != out[j].Stack {
+			return out[i].Stack < out[j].Stack
+		}
+		if out[i].File != out[j].File {
+			return out[i].File < out[j].File
+		}
+		return out[i].Line < out[j].Line
+	})
+	return out
+}
+
+func manualFixupMD(f []FixupFinding) string {
+	var b strings.Builder
+	b.WriteString("# Manual fixups — embedded source-scope references (migration)\n\n")
+	b.WriteString("TerraLift re-targets top-level scope attributes to variables/references, but some ")
+	b.WriteString("Azure resource IDs are embedded deeper than that can safely reach — a Logic App ")
+	b.WriteString("`managed_api_id`, a `$connections` JSON blob, a cross-scope `action_group` id. ")
+	b.WriteString("These still point at the **source** subscription and will not resolve in the ")
+	b.WriteString("target, so you must retarget each one by hand before `terraform apply`.\n\n")
+	if len(f) == 0 {
+		b.WriteString("_None found — no embedded source-subscription literals remain._\n")
+		return b.String()
+	}
+	fmt.Fprintf(&b, "**%d** embedded literal(s) to review:\n\n", len(f))
+	b.WriteString("| Stack | File | Line | Literal |\n")
+	b.WriteString("|-------|------|-----:|---------|\n")
+	for _, x := range f {
+		fmt.Fprintf(&b, "| `%s` | `%s` | %d | `%s` |\n", x.Stack, x.File, x.Line, x.Literal)
+	}
+	return b.String()
+}
+
+// refMark returns a warning suffix when a gap resource's id is referenced by something
+// that DID export — its absence will break that dependent resource at apply time.
+func refMark(refd map[string]bool, id string) string {
+	if refd[id] {
+		return "  ⚠ **referenced by exported config** — its absence will break a dependent resource"
+	}
+	return ""
+}
+
+func coverageMD(c reconcile.CoverageReport, refd map[string]bool) string {
 	var b strings.Builder
 	b.WriteString("# Coverage Gap Report (control-plane only)\n\n")
 	fmt.Fprintf(&b, "- Enumerated: **%d**\n- Considered (enumerated − excluded): **%d**\n- Of those, exported: **%d** (**%.1f%%**)\n- Intentionally excluded (managed/default/noise): **%d**\n- Gap: **%d**\n\n",
 		c.Enumerated, c.Considered, c.Covered, c.CoveragePct, c.Excluded, c.Gap)
+	b.WriteString("A gap marked ⚠ is referenced by ID from a resource that DID export, so it is not ")
+	b.WriteString("safe to ignore — resolve it or the dependent resource fails at apply.\n\n")
 	// A gap has two very different causes, and conflating them hides a permissions
 	// problem: either no Terraform type exists for the resource (nothing to do), or we
 	// resolved a type and the export failed anyway — usually because the principal
@@ -524,19 +696,50 @@ func coverageMD(c reconcile.CoverageReport) string {
 		b.WriteString("**To see the exact reason per resource**, read `aztfexport-map.log` in that ")
 		b.WriteString("group's export directory (TerraLift writes it whenever a group has gaps), or ")
 		b.WriteString("re-run with `-v`. If throttling looks likely, lower ")
-		b.WriteString("`TERRALIFT_EXPORT_PARALLELISM` (default 3).\n\n")
+		b.WriteString("`TERRALIFT_EXPORT_PARALLELISM` (default 1).\n\n")
 		for _, m := range failed {
-			fmt.Fprintf(&b, "- `%s` %s → `%s`\n", m.Type, m.Name, m.TFType)
+			fmt.Fprintf(&b, "- `%s` %s → `%s`%s\n", m.Type, m.Name, m.TFType, refMark(refd, m.ID))
 		}
 		b.WriteString("\n")
 	}
 	if len(unsupported) > 0 {
 		b.WriteString("## Unsupported types (no Terraform mapping)\n\n")
 		for _, m := range unsupported {
-			fmt.Fprintf(&b, "- `%s` %s\n", m.Type, m.Name)
+			fmt.Fprintf(&b, "- `%s` %s%s\n", m.Type, m.Name, refMark(refd, m.ID))
 		}
 	}
 	return b.String()
+}
+
+// referencedGapIDs returns the set of gap resource ids that appear literally in the
+// exported HCL — i.e. a gap that a resource which DID export depends on by id
+// (an on-prem connectiongateway referenced by an api_connection, the master db
+// referenced by an auditing policy). Case-insensitive, matching the coverage set-diff.
+func referencedGapIDs(missing []reconcile.MissingResource, export *provider.ExportResult) map[string]bool {
+	if len(missing) == 0 || export == nil {
+		return nil
+	}
+	var sb strings.Builder
+	for _, c := range export.Containers {
+		files, _ := os.ReadDir(c.Dir)
+		for _, f := range files {
+			if f.IsDir() || !strings.HasSuffix(f.Name(), ".tf") {
+				continue
+			}
+			if data, err := os.ReadFile(filepath.Join(c.Dir, f.Name())); err == nil {
+				sb.Write(data)
+				sb.WriteByte('\n')
+			}
+		}
+	}
+	hay := strings.ToLower(sb.String())
+	out := map[string]bool{}
+	for _, m := range missing {
+		if m.ID != "" && strings.Contains(hay, strings.ToLower(m.ID)) {
+			out[m.ID] = true
+		}
+	}
+	return out
 }
 
 func secretsReviewMD(sr reconcile.SecretsReview) string {
@@ -684,7 +887,10 @@ func redactionsMD(red []ContainerRedaction) string {
 	b.WriteString("store, a password manager, or by rotating it) — otherwise the resource ")
 	b.WriteString("will come up with a missing or empty value.\n\n")
 	if len(red) == 0 {
-		b.WriteString("_Nothing was redacted — no unambiguous secret values were present in the generated config._\n")
+		b.WriteString("_Nothing was redacted — no unambiguous secret values were present in the generated config._\n\n")
+		b.WriteString("Note: this covers values TerraLift **removed**. A required secret the cloud would ")
+		b.WriteString("not return at all (e.g. a SQL admin password) is instead flagged as a schema ")
+		b.WriteString("error in `reports/schema-errors.md` — check there too before assuming nothing is missing.\n")
 		return b.String()
 	}
 	b.WriteString("**Action legend**\n")

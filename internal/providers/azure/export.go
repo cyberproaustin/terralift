@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -59,6 +60,193 @@ func redactGeneratedHCL(dir string) []hcl.Redaction {
 		_ = os.WriteFile(p, []byte(out), 0o644)
 	}
 	return events
+}
+
+// goMapAttrRe matches an HCL attribute whose value is Go's default map
+// stringification, which aztfexport leaks verbatim — e.g. an on-prem data-gateway
+// reference: `gateway = "map[id:/subscriptions/... name:gw type:Microsoft.Web/connectionGateways]"`.
+// That is a broken literal string, not the JSON object the Azure API expects.
+var goMapAttrRe = regexp.MustCompile(`^(\s*)([A-Za-z0-9_]+)(\s*=\s*)"map\[(.*)\]"\s*$`)
+
+// goMapPairSep marks the start of each subsequent `key:` token (fmt space-separates
+// map entries and sorts the keys, so the split is stable).
+var goMapPairSep = regexp.MustCompile(`\s+([A-Za-z0-9_]+:)`)
+
+// fixAztfexportGoMaps rewrites every `attr = "map[k:v ...]"` line in the generated
+// main.tf to `attr = jsonencode({ k = "v", ... })` — the JSON-object form Azure
+// actually expects (on-prem data-gateway connections are the common case; the literal
+// string fails import even in-place). Returns the count fixed. Best-effort: if a token
+// can't be split into key:value (Go's %v is lossy when a value contains " word:"), the
+// line is left untouched rather than emit garbage.
+func fixAztfexportGoMaps(dir string) int {
+	p := filepath.Join(dir, "main.tf")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return 0
+	}
+	lines := strings.Split(string(data), "\n")
+	fixed := 0
+	for i, line := range lines {
+		m := goMapAttrRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		pairs, ok := parseGoMap(m[4])
+		if !ok {
+			continue
+		}
+		var b strings.Builder
+		for j, kv := range pairs {
+			if j > 0 {
+				b.WriteString(", ")
+			}
+			fmt.Fprintf(&b, "%s = %q", kv[0], util.EscapeHCLTemplate(kv[1]))
+		}
+		lines[i] = m[1] + m[2] + m[3] + "jsonencode({ " + b.String() + " })"
+		fixed++
+	}
+	if fixed > 0 {
+		_ = os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o644)
+	}
+	return fixed
+}
+
+// parseGoMap splits the inner content of Go's `map[...]` stringification into ordered
+// key/value pairs. Returns ok=false if any token is not a key:value pair, so the caller
+// leaves the source line untouched instead of emitting a malformed object.
+func parseGoMap(inner string) ([][2]string, bool) {
+	if strings.TrimSpace(inner) == "" {
+		return nil, false
+	}
+	marked := goMapPairSep.ReplaceAllString(inner, "\x00$1")
+	var pairs [][2]string
+	for _, tok := range strings.Split(marked, "\x00") {
+		if strings.TrimSpace(tok) == "" {
+			continue
+		}
+		c := strings.IndexByte(tok, ':')
+		if c <= 0 {
+			return nil, false
+		}
+		pairs = append(pairs, [2]string{tok[:c], tok[c+1:]})
+	}
+	return pairs, len(pairs) > 0
+}
+
+// schemaAttrRe matches a `  attr = "value"` HCL line (any depth) so curation can
+// inspect the attribute name + literal value.
+var schemaAttrRe = regexp.MustCompile(`^(\s*)([A-Za-z0-9_]+)(\s*=\s*)"([^"]*)"(.*)$`)
+
+// bareDateRe matches a YYYY-MM-DD date with no time component.
+var bareDateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+
+// emptyEnumAttrs are enum attributes aztfexport sometimes emits as "" (it couldn't
+// read the live value). "" is not a valid enum member and fails `terraform validate`;
+// omitting the line lets the provider apply its documented default instead.
+var emptyEnumAttrs = map[string]bool{
+	"ip_restriction_default_action":     true,
+	"scm_ip_restriction_default_action": true,
+}
+
+// curateAztfexportSchema fixes static schema violations aztfexport bakes into main.tf,
+// so the generated config passes `terraform validate`: it drops empty-enum lines and
+// promotes bare-date timestamps to RFC3339. Returns the number of lines fixed.
+func curateAztfexportSchema(dir string) int {
+	p := filepath.Join(dir, "main.tf")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return 0
+	}
+	lines := strings.Split(string(data), "\n")
+	out := make([]string, 0, len(lines))
+	fixed := 0
+	for _, line := range lines {
+		if m := schemaAttrRe.FindStringSubmatch(line); m != nil {
+			attr, val := m[2], m[4]
+			// Drop `xxx_default_action = ""` — invalid enum; provider default applies.
+			if val == "" && emptyEnumAttrs[attr] {
+				fixed++
+				continue
+			}
+			// `start_time = "2024-11-14"` -> RFC3339 so the timestamp() type accepts it.
+			if attr == "start_time" && bareDateRe.MatchString(val) {
+				out = append(out, m[1]+attr+m[3]+`"`+val+`T00:00:00Z"`+m[5])
+				fixed++
+				continue
+			}
+		}
+		out = append(out, line)
+	}
+	if fixed > 0 {
+		_ = os.WriteFile(p, []byte(strings.Join(out, "\n")), 0o644)
+	}
+	return fixed
+}
+
+// resourceHdrRe captures the type of a `resource "type" "name" {` block header.
+var resourceHdrRe = regexp.MustCompile(`^resource\s+"([^"]+)"\s+"[^"]+"`)
+
+// ensureMssqlAdminPlaceholder injects a blank administrator_login_password into every
+// azurerm_mssql_server that has an administrator_login but no password — the password
+// is a secret aztfexport cannot retrieve, so the resource otherwise ships missing a
+// REQUIRED argument and fails `terraform validate`. The placeholder makes it valid and
+// is recorded as a redaction so reports/redactions.md tells the operator to supply the
+// real value (rather than the report claiming nothing was removed). Returns the
+// placeholder redactions. Only the clear login-present/password-absent case is handled;
+// an Azure-AD-only server (neither present) is left for the schema-errors report to flag.
+func ensureMssqlAdminPlaceholder(dir string) []hcl.Redaction {
+	p := filepath.Join(dir, "main.tf")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return nil
+	}
+	lines := strings.Split(string(data), "\n")
+	var reds []hcl.Redaction
+	type insert struct {
+		at   int
+		text string
+	}
+	var inserts []insert
+
+	depth := 0
+	inServer := false
+	startDepth := 0
+	loginLine, loginIndent := -1, ""
+	sawPassword := false
+	for i, line := range lines {
+		if !inServer {
+			if m := resourceHdrRe.FindStringSubmatch(line); m != nil && m[1] == "azurerm_mssql_server" {
+				inServer, startDepth, loginLine, sawPassword = true, depth, -1, false
+			}
+		} else if depth == startDepth+1 { // only the server's own top-level attributes
+			if m := schemaAttrRe.FindStringSubmatch(line); m != nil {
+				switch m[2] {
+				case "administrator_login":
+					loginLine, loginIndent = i, m[1]
+				case "administrator_login_password":
+					sawPassword = true
+				}
+			}
+		}
+		depth += hcl.BraceDelta(line)
+		if inServer && depth <= startDepth {
+			if loginLine >= 0 && !sawPassword {
+				inserts = append(inserts, insert{at: loginLine, text: loginIndent + `administrator_login_password = "" # TerraLift: required but not retrievable — supply before apply (see reports/redactions.md)`})
+				reds = append(reds, hcl.Redaction{Resource: "azurerm_mssql_server", Attr: "administrator_login_password", Action: "placeholder"})
+			}
+			inServer = false
+		}
+	}
+	if len(inserts) == 0 {
+		return nil
+	}
+	// Apply from the bottom up so earlier indices stay valid.
+	sort.Slice(inserts, func(a, b int) bool { return inserts[a].at > inserts[b].at })
+	for _, ins := range inserts {
+		lines = append(lines[:ins.at+1], append([]string{ins.text}, lines[ins.at+1:]...)...)
+	}
+	_ = os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o644)
+	return reds
 }
 
 // mappingEntry is one row of aztfexport's aztfexportResourceMapping.json:
@@ -206,7 +394,7 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 			continue
 		}
 		kept = append(kept, k)
-		addrsIn = append(addrsIn, naming.Address{Type: e.ResourceType, Base: bornName(k)})
+		addrsIn = append(addrsIn, naming.Address{Type: e.ResourceType, Base: containerQualify(bornName(k), rg)})
 	}
 	if len(kept) == 0 {
 		run.Log.Info("Export", "%s: all %d resource(s) excluded (data-plane)", rg, len(excluded))
@@ -247,6 +435,26 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 	redactions := redactGeneratedHCL(dir)
 	if len(redactions) > 0 {
 		run.Log.Info("Export", "%s: scrubbed %d leaked secret value(s) from main.tf", rg, len(redactions))
+	}
+
+	// 4b'. repair aztfexport's Go-map stringification (e.g. an on-prem data-gateway
+	// reference emitted as `gateway = "map[id:... name:... type:...]"`) into the
+	// jsonencode({...}) object Azure actually expects. Breaks import even in-place.
+	if n := fixAztfexportGoMaps(dir); n > 0 {
+		run.Log.Info("Export", "%s: repaired %d Go-map-stringified attribute(s) in main.tf -> jsonencode", rg, n)
+	}
+
+	// 4b''. fix static schema violations aztfexport bakes in (empty enums, bare-date
+	// timestamps) so the generated config passes `terraform validate`.
+	if n := curateAztfexportSchema(dir); n > 0 {
+		run.Log.Info("Export", "%s: curated %d schema violation(s) in main.tf", rg, n)
+	}
+
+	// 4b'''. inject a placeholder for the unretrievable SQL admin password (required
+	// arg) and record it so redactions.md tells the operator to supply it.
+	if pr := ensureMssqlAdminPlaceholder(dir); len(pr) > 0 {
+		redactions = append(redactions, pr...)
+		run.Log.Info("Export", "%s: %d SQL server(s) need an admin password supplied before apply (see redactions.md)", rg, len(pr))
 	}
 
 	// The addresses actually authored in the generated HCL. Computed here (before the
@@ -310,7 +518,7 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 
 	// Replace aztfexport's local-dev provider.tf with a clean, pipeline-ready one
 	// (OIDC-capable via env; no use_cli/use_msi pinning that would block CI).
-	writeProviderTF(dir, run.Scope.ID)
+	writeProviderTF(dir, run.Scope.ID, run.Config.Migration)
 
 	// Author Azure RBAC scoped to this group as azurerm_role_assignment resources
 	// (+ import blocks), so access control is captured as code alongside the infra.
@@ -432,6 +640,18 @@ func excludedReason(tfType, resourceID string) string {
 		"azurerm_storage_data_lake_gen2_filesystem",
 		"azurerm_storage_data_lake_gen2_path":
 		return "data-plane: storage content"
+	case "azurerm_app_service_certificate":
+		// The cert material (pfx_blob / key_vault_secret_id) is data-plane and not
+		// retrievable via the control-plane export, so aztfexport ships the resource with
+		// neither — a block that fails `terraform validate` ("Invalid combination of
+		// arguments"). Exclude it rather than ship a resource that cannot apply; a user
+		// who wants it managed supplies the pfx/KV reference by hand.
+		return "data-plane: app service certificate material not retrievable"
+	case "azurerm_mssql_server_vulnerability_assessment":
+		// Requires storage_container_path, which the export can't supply (it comes back
+		// empty and fails validation). Largely legacy in current Azure — exclude rather
+		// than ship a broken required-field resource.
+		return "legacy/unsatisfiable: empty required storage_container_path"
 	case "azurerm_role_assignment", "azurerm_role_definition":
 		// RBAC is authored authoritatively by generateRoleAssignments -> roleassignments.tf
 		// (with its own import blocks). Onboarding it here too would double-manage the same
@@ -452,22 +672,69 @@ func excludedReason(tfType, resourceID string) string {
 }
 
 // writeProviderTF overwrites aztfexport's local-dev provider.tf with a clean,
-// pipeline-ready block. subscription_id is an identifier (not a secret) kept for
-// azurerm v4 (override via ARM_SUBSCRIPTION_ID); dropping use_cli/use_msi/
-// use_oidc lets auth flow from the environment so OIDC (ARM_USE_OIDC + Workload
-// Identity Federation) works in CI. required_providers stays in terraform.tf.
-func writeProviderTF(dir, subscriptionID string) {
-	tf := fmt.Sprintf(`provider "azurerm" {
+// pipeline-ready block. Dropping use_cli/use_msi/use_oidc lets auth flow from the
+// environment so OIDC (ARM_USE_OIDC + Workload Identity Federation) works in CI;
+// required_providers stays in terraform.tf.
+//
+// subscription_id is mode-dependent and this is a correctness point, not cosmetic:
+// the azurerm provider only falls back to ARM_SUBSCRIPTION_ID when the argument is
+// ABSENT from config — an explicit literal always wins, silently. So in migration
+// (clone) mode, where the entire goal is retargeting to a different subscription, we
+// OMIT subscription_id and let it come from the environment. In adopt mode we pin it
+// to the source subscription being adopted in place.
+func writeProviderTF(dir, subscriptionID string, migration bool) {
+	var tf string
+	if migration {
+		// No subscription_id: the target comes from ARM_SUBSCRIPTION_ID in the
+		// environment. Hardcoding the source here would silently override it and
+		// retarget nothing (or fail auth if the pipeline SP isn't scoped to the source).
+		tf = `provider "azurerm" {
   features {}
 
-  # Auth flows from the environment: ARM_USE_OIDC=true + Workload Identity
-  # Federation in CI, or the az CLI locally. Override the subscription in CI
-  # with ARM_SUBSCRIPTION_ID.
+  # Migration (clone) mode: the TARGET subscription is supplied by the environment
+  # (ARM_SUBSCRIPTION_ID) — it is intentionally NOT hardcoded, since an explicit
+  # value would always win and defeat retargeting. Auth flows from ARM_USE_OIDC +
+  # Workload Identity Federation in CI, or the az CLI locally.
+  resource_provider_registrations = "none"
+}
+`
+	} else {
+		// Adopt-in-place: pin the source subscription. This literal is deliberate and
+		// always wins over ARM_SUBSCRIPTION_ID; to adopt into a different subscription,
+		// re-export with --migration (which drops this line).
+		tf = fmt.Sprintf(`provider "azurerm" {
+  features {}
+
+  # Adopt-in-place: pinned to the source subscription. NOTE: because this is an
+  # explicit value it always wins over ARM_SUBSCRIPTION_ID. To target a different
+  # subscription, re-export with --migration. Auth flows from ARM_USE_OIDC +
+  # Workload Identity Federation in CI, or the az CLI locally.
   subscription_id                 = %q
   resource_provider_registrations = "none"
 }
 `, subscriptionID)
+	}
 	_ = os.WriteFile(filepath.Join(dir, "provider.tf"), []byte(tf), 0o644)
+}
+
+// genericLeaf are singleton child-resource leaf names Azure reuses across every
+// parent (e.g. a storage account's queueServices/default, an encryptionProtector's
+// /current). bornName reduces them to the same bare label in EVERY resource group, so
+// two container exports collide on `<type>.default` when merged into one state.
+var genericLeaf = map[string]bool{
+	"default": true, "current": true, "resource": true,
+}
+
+// containerQualify prefixes a generic/non-distinctive born label with the sanitized
+// container (resource group) name so it is unique across containers — a merge of two
+// container stacks no longer hard-collides on `<type>.default`. Distinctive names
+// (a storage account's own name, a web app's name) are left untouched. See MigrationRule
+// / the one-stack-per-container model: this makes an optional cross-container merge safe.
+func containerQualify(base, container string) string {
+	if genericLeaf[base] {
+		return naming.Sanitize(container) + "_" + base
+	}
+	return base
 }
 
 // bornName derives a born-correct TF label from the last segment of an Azure

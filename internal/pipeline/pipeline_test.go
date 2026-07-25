@@ -89,7 +89,7 @@ func TestMigrateStack(t *testing.T) {
 
 	run := &core.Run{Log: core.NewLogger(core.LevelError)}
 	migrateStack(run, dst, []string{"generated.tf"},
-		map[string]string{"region": "region", "availability_zone": "availability_zone"})
+		map[string]string{"region": "region", "availability_zone": "availability_zone"}, "", "")
 
 	gen, _ := os.ReadFile(filepath.Join(dst, "generated.tf"))
 	prov, _ := os.ReadFile(filepath.Join(dst, "providers.tf"))
@@ -154,5 +154,33 @@ func TestCollectRedactionsAndReport(t *testing.T) {
 	// Empty case must reassure, not alarm.
 	if empty := redactionsMD(nil); !strings.Contains(empty, "Nothing was redacted") {
 		t.Errorf("empty redactionsMD wrong:\n%s", empty)
+	}
+}
+
+// scanEmbeddedScopeLiterals flags embedded /subscriptions/<guid>/ literals in the
+// live stacks but ignores import.tf (its literal ids are intentional).
+func TestScanEmbeddedScopeLiterals(t *testing.T) {
+	repo := t.TempDir()
+	stack := filepath.Join(repo, "live", "rg1")
+	if err := os.MkdirAll(stack, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sub := "/subscriptions/aaaaaaaa-0000-0000-0000-000000000001/providers/Microsoft.Web/locations/eastus/managedApis/azureblob"
+	os.WriteFile(filepath.Join(stack, "main.tf"), []byte("resource \"x\" \"y\" {\n  managed_api_id = \""+sub+"\"\n}\n"), 0o644)
+	// import.tf literals must be ignored.
+	os.WriteFile(filepath.Join(stack, "import.tf"), []byte("import {\n  id = \""+sub+"\"\n}\n"), 0o644)
+
+	f := scanEmbeddedScopeLiterals(repo)
+	if len(f) != 1 {
+		t.Fatalf("got %d findings, want 1 (import.tf ignored): %+v", len(f), f)
+	}
+	if f[0].Stack != "rg1" || f[0].File != "main.tf" || f[0].Line != 2 {
+		t.Errorf("finding location wrong: %+v", f[0])
+	}
+	if !strings.Contains(manualFixupMD(f), "managedApis/azureblob") {
+		t.Errorf("report missing the literal")
+	}
+	if !strings.Contains(manualFixupMD(nil), "None found") {
+		t.Errorf("empty report should reassure")
 	}
 }
