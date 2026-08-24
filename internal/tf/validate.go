@@ -11,7 +11,7 @@ type Diag struct {
 }
 
 // ParseValidateErrors extracts the ERROR-severity diagnostics from
-// `terraform validate -json` output. Warnings are dropped — this is a hard schema
+// `terraform validate -json` output. Warnings are dropped - this is a hard schema
 // gate, and warnings (e.g. deprecations) are not blockers. Returns nil on unparseable
 // input so a malformed report never masquerades as "clean".
 func ParseValidateErrors(jsonOut []byte) ([]Diag, bool) {

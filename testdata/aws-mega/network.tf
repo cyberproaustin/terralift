@@ -1,7 +1,7 @@
 # Two VPCs (peered), public/private/isolated subnets across 2 AZs, an
 # internal ALB + NLB (LB-type classification exercise), Route53 private +
 # public zones, and gateway + interface VPC endpoints. Deliberately NO NAT
-# gateway / VPN / Transit Gateway (cost + provisioning time) — the ECS
+# gateway / VPN / Transit Gateway (cost + provisioning time) - the ECS
 # service gets internet access via a public subnet + public IP instead.
 
 # --- VPCs -------------------------------------------------------------
@@ -23,7 +23,7 @@ resource "aws_vpc" "peer" {
 resource "aws_vpc_peering_connection" "main_to_peer" {
   vpc_id      = aws_vpc.main.id
   peer_vpc_id = aws_vpc.peer.id
-  auto_accept = true # same account/region — no separate accepter needed
+  auto_accept = true # same account/region - no separate accepter needed
   tags        = { Name = "${local.name}-peering" }
 }
 
@@ -113,7 +113,7 @@ resource "aws_route_table" "private" {
   tags   = { Name = "${local.name}-rt-private" }
 }
 
-# No NAT — private tier only routes to the peered VPC, plus the S3 gateway
+# No NAT - private tier only routes to the peered VPC, plus the S3 gateway
 # endpoint below. It is genuinely egress-isolated, which is realistic for a
 # brownfield "private" tier.
 resource "aws_route" "private_to_peer" {
@@ -211,7 +211,7 @@ resource "aws_security_group" "alb" {
   tags = { Name = "${local.name}-sg-alb" }
 }
 
-# Standalone rule resource (vs. inline ingress{}) — a common brownfield mix.
+# Standalone rule resource (vs. inline ingress{}) - a common brownfield mix.
 resource "aws_security_group_rule" "alb_ingress_http" {
   type              = "ingress"
   from_port         = 80

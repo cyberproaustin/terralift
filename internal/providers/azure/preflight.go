@@ -16,7 +16,7 @@ import (
 // checkDependencies verifies the external tool chain the Azure phases need
 // (az CLI for enumeration, aztfexport for export, terraform for the plan
 // round-trip) and that az is authenticated. Missing tools are reported, not
-// fatal — the caller decides.
+// fatal - the caller decides.
 func checkDependencies(ctx context.Context, run *core.Run) (*provider.DependencyReport, error) {
 	rep := &provider.DependencyReport{OK: true, Tools: map[string]string{}}
 
@@ -30,7 +30,7 @@ func checkDependencies(ctx context.Context, run *core.Run) (*provider.Dependency
 		// non-interactive auto-install prompt mid-enumeration.
 		rep.Tools["resource-graph"] = v
 	} else {
-		rep.Notes = append(rep.Notes, "az resource-graph extension unavailable — run `az extension add --name resource-graph` (Phase 2 enumeration needs it)")
+		rep.Notes = append(rep.Notes, "az resource-graph extension unavailable - run `az extension add --name resource-graph` (Phase 2 enumeration needs it)")
 	}
 	rep.Tools["aztfexport"] = aztfexportVersion(ctx)
 	if rep.Tools["aztfexport"] == "" {

@@ -81,7 +81,7 @@ resource "google_compute_firewall" "core_allow_iap_ssh" {
   name          = "${var.prefix}-core-allow-iap-ssh"
   network       = google_compute_network.core.id
   direction     = "INGRESS"
-  source_ranges = ["35.235.240.0/20"] # IAP TCP forwarding range only — no 0.0.0.0/0 SSH here
+  source_ranges = ["35.235.240.0/20"] # IAP TCP forwarding range only - no 0.0.0.0/0 SSH here
   target_tags   = ["${var.prefix}-ssh"]
 
   allow {
@@ -140,7 +140,7 @@ resource "google_compute_firewall" "data_allow_egress_google_apis" {
   }
 }
 
-# ---- Custom route + Cloud Router (no NAT attached — free) -------------------
+# ---- Custom route + Cloud Router (no NAT attached - free) -------------------
 resource "google_compute_route" "data_custom" {
   name             = "${var.prefix}-data-custom-route"
   network          = google_compute_network.data.id
@@ -207,7 +207,7 @@ resource "google_dns_record_set" "private_vm" {
   rrdatas      = [google_compute_instance.vm.network_interface[0].network_ip]
 }
 
-# ---- Global external HTTP load balancer (cheapest LB — no managed cert) -----
+# ---- Global external HTTP load balancer (cheapest LB - no managed cert) -----
 resource "google_compute_health_check" "http" {
   name = "${var.prefix}-http-hc"
 

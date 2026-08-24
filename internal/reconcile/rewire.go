@@ -9,7 +9,7 @@ import (
 // Rewire replaces literal cloud resource-ID strings in generated HCL with
 // interpolated Terraform references, using an id->reference dictionary. The map
 // VALUE is the complete replacement expression (e.g. "google_compute_network.vpc.id",
-// "google_service_account.sa.email", "aws_vpc.main.id") — the caller chooses the
+// "google_service_account.sa.email", "aws_vpc.main.id") - the caller chooses the
 // attribute, because a literal id, self-link, service-account email, or static IP
 // must resolve to a DIFFERENT attribute (.id / .self_link / .email / .address).
 // Only QUOTED occurrences OUTSIDE a comment are rewired, so a `#`/`//` comment

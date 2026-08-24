@@ -56,7 +56,7 @@ func Hygiene(inv *model.Inventory) HygieneReport {
 				}
 			}
 		}
-		// Container-scoped public grant (project/folder/org allUsers) — per-resource
+		// Container-scoped public grant (project/folder/org allUsers) - per-resource
 		// exposure can't observe this, so surface it here.
 		if b.Inherited && b.PrincipalType == "Public" {
 			rep.Findings = append(rep.Findings, HygieneFinding{

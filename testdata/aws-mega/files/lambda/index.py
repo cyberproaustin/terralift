@@ -1,6 +1,6 @@
 """tlmega-mega placeholder Lambda handler.
 
-Minimal proxy-integration responder — just enough for `terraform apply` to
+Minimal proxy-integration responder - just enough for `terraform apply` to
 have a real deployment package. Not application logic under test.
 """
 import json

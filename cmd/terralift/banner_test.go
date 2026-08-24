@@ -25,7 +25,7 @@ func TestBannerColoredBalanced(t *testing.T) {
 		t.Fatal("colored banner has no ANSI styling")
 	}
 	// Each paint() emits one color-open + one reset; cReset ("\033[0m") also starts
-	// with "\033[", so a fully balanced banner has total escapes == 2 * resets — i.e.
+	// with "\033[", so a fully balanced banner has total escapes == 2 * resets - i.e.
 	// every color opened is closed, so styling never bleeds past the banner.
 	if esc != 2*resets {
 		t.Errorf("unbalanced styling: %d escapes, %d resets (want escapes == 2*resets)", esc, resets)

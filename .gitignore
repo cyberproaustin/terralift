@@ -5,7 +5,7 @@ artifacts/
 *.out
 .DS_Store
 
-# terraform (seed) state — never commit
+# terraform (seed) state - never commit
 *.tfstate
 *.tfstate.*
 .terraform/

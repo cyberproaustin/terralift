@@ -119,7 +119,7 @@ resource "aws_lambda_function" "fn" {
 	if strings.Contains(out, "TOP-LEVEL-SECRET-do-not-capture") {
 		t.Errorf("top-level password not removed:\n%s", out)
 	}
-	// The env-var keys collide with exact-name secrets but are config → must ship.
+	// The env-var keys collide with exact-name secrets but are config -> must ship.
 	if !strings.Contains(out, "CLIENT_SECRET") || !strings.Contains(out, "AUTH_TOKEN") {
 		t.Errorf("app-config env keys wrongly deleted (config must ship):\n%s", out)
 	}

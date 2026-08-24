@@ -1,6 +1,6 @@
 # TerraLift AWS "mega" brownfield seed. This is the BEFORE state: real
 # ClickOps-style infrastructure that TerraLift will later enumerate, export,
-# and reconcile into its own Terraform. Authored/validated only — not applied
+# and reconcile into its own Terraform. Authored/validated only - not applied
 # by this workspace. See MANIFEST.md for the full resource-type inventory and
 # the insecure-vs-secure secrets map.
 terraform {

@@ -2,7 +2,7 @@
 
 | Terraform type | ARM resource type | Import ID format | Notes |
 |---|---|---|---|
-| azurerm_linux_virtual_machine | Microsoft.Compute/virtualMachines | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/virtualMachines/{name}` | shares ARM type Microsoft.Compute/virtualMachines with azurerm_windows_virtual_machine — OS determines which azurerm type maps to a given VM |
+| azurerm_linux_virtual_machine | Microsoft.Compute/virtualMachines | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/virtualMachines/{name}` | shares ARM type Microsoft.Compute/virtualMachines with azurerm_windows_virtual_machine - OS determines which azurerm type maps to a given VM |
 | azurerm_windows_virtual_machine | Microsoft.Compute/virtualMachines | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/virtualMachines/{name}` | see azurerm_linux_virtual_machine note |
 | azurerm_linux_virtual_machine_scale_set | Microsoft.Compute/virtualMachineScaleSets | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/virtualMachineScaleSets/{name}` | shares ARM type with windows_virtual_machine_scale_set and orchestrated_virtual_machine_scale_set; OS + orchestration mode determine mapping |
 | azurerm_windows_virtual_machine_scale_set | Microsoft.Compute/virtualMachineScaleSets | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/virtualMachineScaleSets/{name}` | see azurerm_linux_virtual_machine_scale_set note |
@@ -24,7 +24,7 @@
 | azurerm_subnet | Microsoft.Network/virtualNetworks/subnets | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/subnets/{name}` | sub-resource of virtual_network |
 | azurerm_network_interface | Microsoft.Network/networkInterfaces | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/networkInterfaces/{name}` | |
 | azurerm_network_security_group | Microsoft.Network/networkSecurityGroups | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/networkSecurityGroups/{name}` | |
-| azurerm_network_security_rule | Microsoft.Network/networkSecurityGroups/securityRules | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/networkSecurityGroups/{nsg}/securityRules/{name}` | sub-resource of network_security_group; NSGs also support inline `security_rule` blocks — don't double-manage a rule both ways |
+| azurerm_network_security_rule | Microsoft.Network/networkSecurityGroups/securityRules | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/networkSecurityGroups/{nsg}/securityRules/{name}` | sub-resource of network_security_group; NSGs also support inline `security_rule` blocks - don't double-manage a rule both ways |
 | azurerm_application_security_group | Microsoft.Network/applicationSecurityGroups | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/applicationSecurityGroups/{name}` | |
 | azurerm_public_ip | Microsoft.Network/publicIPAddresses | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/publicIPAddresses/{name}` | |
 | azurerm_public_ip_prefix | Microsoft.Network/publicIPPrefixes | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/publicIPPrefixes/{name}` | |
@@ -43,10 +43,10 @@
 | azurerm_firewall_nat_rule_collection | Microsoft.Network/azureFirewalls/natRuleCollections | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/azureFirewalls/{fw}/natRuleCollections/{name}` | legacy classic rule collection; sub-resource of firewall |
 | azurerm_nat_gateway | Microsoft.Network/natGateways | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/natGateways/{name}` | |
 | azurerm_route_table | Microsoft.Network/routeTables | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/routeTables/{name}` | |
-| azurerm_route | Microsoft.Network/routeTables/routes | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/routeTables/{rt}/routes/{name}` | sub-resource of route_table; route_table also supports inline `route` blocks — don't double-manage |
+| azurerm_route | Microsoft.Network/routeTables/routes | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/routeTables/{rt}/routes/{name}` | sub-resource of route_table; route_table also supports inline `route` blocks - don't double-manage |
 | azurerm_virtual_network_gateway | Microsoft.Network/virtualNetworkGateways | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworkGateways/{name}` | |
 | azurerm_virtual_network_gateway_connection | Microsoft.Network/connections | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/connections/{name}` | ARM type is `connections`, not `virtualNetworkGatewayConnections` |
-| azurerm_vpn_gateway | Microsoft.Network/vpnGateways | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/vpnGateways/{name}` | Virtual WAN-associated VPN gateway — distinct resource family from azurerm_virtual_network_gateway (classic VNet gateway) |
+| azurerm_vpn_gateway | Microsoft.Network/vpnGateways | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/vpnGateways/{name}` | Virtual WAN-associated VPN gateway - distinct resource family from azurerm_virtual_network_gateway (classic VNet gateway) |
 | azurerm_vpn_gateway_connection | Microsoft.Network/vpnGateways/vpnConnections | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/vpnGateways/{gw}/vpnConnections/{name}` | sub-resource of vpn_gateway (vwan), not virtual_network_gateway_connection |
 | azurerm_local_network_gateway | Microsoft.Network/localNetworkGateways | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/localNetworkGateways/{name}` | |
 | azurerm_express_route_circuit | Microsoft.Network/expressRouteCircuits | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/expressRouteCircuits/{name}` | |
@@ -64,7 +64,7 @@
 | azurerm_private_dns_txt_record | Microsoft.Network/privateDnsZones/TXT | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/privateDnsZones/{zone}/TXT/{name}` | sub-resource of private_dns_zone |
 | azurerm_virtual_network_peering | Microsoft.Network/virtualNetworks/virtualNetworkPeerings | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualNetworks/{vnet}/virtualNetworkPeerings/{name}` | sub-resource of virtual_network; each side of a peering is a separate resource/import (2 objects per peered pair) |
 | azurerm_network_ddos_protection_plan | Microsoft.Network/ddosProtectionPlans | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/ddosProtectionPlans/{name}` | |
-| azurerm_network_watcher | Microsoft.Network/networkWatchers | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/networkWatchers/{name}` | Azure auto-creates one per region (in an auto-created `NetworkWatcherRG`) when network watching is enabled — treat as cloud-managed default, don't blindly import/manage |
+| azurerm_network_watcher | Microsoft.Network/networkWatchers | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/networkWatchers/{name}` | Azure auto-creates one per region (in an auto-created `NetworkWatcherRG`) when network watching is enabled - treat as cloud-managed default, don't blindly import/manage |
 | azurerm_bastion_host | Microsoft.Network/bastionHosts | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/bastionHosts/{name}` | |
 | azurerm_virtual_wan | Microsoft.Network/virtualWans | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualWans/{name}` | |
 | azurerm_virtual_hub | Microsoft.Network/virtualHubs | `/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/virtualHubs/{name}` | |

@@ -11,14 +11,14 @@
 // Each cloud's test skips itself unless its tooling is present and its scope is
 // provided by an environment variable, so you can run one cloud at a time:
 //
-//	AWS   — always runs when the `aws` CLI is authenticated; onboards the whole
+//	AWS   - always runs when the `aws` CLI is authenticated; onboards the whole
 //	        account (Resource Explorer is account-scoped).
-//	GCP   — set TL_IT_GCP_PROJECT to a throwaway project (billing linked; compute
+//	GCP   - set TL_IT_GCP_PROJECT to a throwaway project (billing linked; compute
 //	        and cloudasset APIs enabled). gcloud's active project (gcloud config set
 //	        project) must be a LIVE project, since Cloud Asset Inventory bills the
-//	        search to it — a deleted active/quota project fails with
+//	        search to it - a deleted active/quota project fails with
 //	        USER_PROJECT_DENIED. Onboards the whole project (CAI is project-scoped).
-//	AZURE — set TL_IT_AZURE_SUBSCRIPTION to a subscription id. The test creates and
+//	AZURE - set TL_IT_AZURE_SUBSCRIPTION to a subscription id. The test creates and
 //	        destroys a dedicated tl-it-* resource group and onboards ONLY that RG
 //	        (--resource-groups), so nothing else in the subscription is touched.
 //

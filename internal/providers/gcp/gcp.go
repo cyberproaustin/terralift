@@ -49,7 +49,7 @@ func (p *Provider) Templates() provider.ProviderTemplates {
 			// casing/form (BigQuery multi-region "US-CENTRAL1" vs KMS/AR regional
 			// "us-central1"); collapsing them onto one variable emits an invalid value
 			// for some (e.g. KMS rejects "US-CENTRAL1"). Each keeps its own literal, which
-			// is correct for a same-region clone — the common case.
+			// is correct for a same-region clone - the common case.
 			"project": "project", "region": "region", "zone": "zone",
 			// subnetwork_project pins a resource to the source project the same way
 			// `project` does (Shared-VPC / cross-project subnet field); re-target it too.

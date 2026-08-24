@@ -1,6 +1,6 @@
 // Package naming provides born-correct Terraform resource-address naming:
 // sanitize a cloud resource name into a valid TF label, and de-collide
-// (type, name) addresses deterministically. Provider-agnostic — the same logic
+// (type, name) addresses deterministically. Provider-agnostic - the same logic
 // serves every cloud's export phase.
 package naming
 

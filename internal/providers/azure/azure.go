@@ -44,7 +44,7 @@ func (p *Provider) Templates() provider.ProviderTemplates {
 		},
 		// resource_group_name is re-targeted by REFERENCE to the container's own
 		// azurerm_resource_group resource (whose name is prefix/suffix-wrapped), not a
-		// bare variable — otherwise a set name_prefix points a subset of resources at an
+		// bare variable - otherwise a set name_prefix points a subset of resources at an
 		// RG that was never created.
 		MigrationContainerRefAttr: "resource_group_name",
 		MigrationContainerRefType: "azurerm_resource_group",

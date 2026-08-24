@@ -23,7 +23,7 @@ func azBin() string {
 
 // azEnv returns the child environment for an `az` invocation. Azure Resource Graph (`az graph`)
 // ships as the `resource-graph` CLI extension; on a machine that doesn't have it yet, the CLI tries
-// to install it and PROMPTS "install extension? (y/n)" — which EOFs against our non-interactive
+// to install it and PROMPTS "install extension? (y/n)" - which EOFs against our non-interactive
 // subprocess stdin and crashes the command with "EOFError: EOF when reading a line". Opting into
 // silent auto-install (the env-var form of `az config set
 // extension.use_dynamic_install=yes_without_prompt`) fetches any missing extension without a prompt.

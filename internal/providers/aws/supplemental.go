@@ -105,7 +105,7 @@ func enumIdentityStore(ctx context.Context, run *core.Run, inv *model.Inventory)
 // enumOrganizations injects AWS Organizations resources, which Resource Explorer
 // does not index: the organization, its OUs (recursively), custom (non-AWS-managed)
 // policies, and member accounts. All are global. No-op if the account is not part
-// of an organization. The management account is skipped — it is the org owner, not
+// of an organization. The management account is skipped - it is the org owner, not
 // a manageable member resource. All import by their native id (o-/ou-/p-/account id),
 // which is stored as the resource ID, so no import-id override is needed.
 func enumOrganizations(ctx context.Context, run *core.Run, inv *model.Inventory) {

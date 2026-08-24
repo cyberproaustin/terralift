@@ -112,16 +112,16 @@ Plus a smaller item, **public-exposure enrichers** (about 40 to 70 LOC per cloud
 
 Roughly 2,900 lines in `internal/` that a provider never rewrites:
 
-- `model` — the cloud-neutral inventory contract.
-- `reconcile` — coverage set-diff oracle, hygiene report, the `Rewire`
+- `model` - the cloud-neutral inventory contract.
+- `reconcile` - coverage set-diff oracle, hygiene report, the `Rewire`
   literal-ID-to-reference rewriter, clone migration, secrets review.
-- `pipeline` — phases 4 through 6 entirely: the `live/<container>` layout,
+- `pipeline` - phases 4 through 6 entirely: the `live/<container>` layout,
   rewire orchestration, gitignore / README / CI emission, `terraform fmt`, the
   plan round-trip correctness oracle, and packaging.
-- `hcl` — the structure-aware redaction engine.
-- `tf` — the terraform exec wrapper and plan-JSON no-op classifier.
-- `naming` — born-correct, de-collided resource labels.
-- `core` — run, paths, logging, artifacts.
+- `hcl` - the structure-aware redaction engine.
+- `tf` - the terraform exec wrapper and plan-JSON no-op classifier.
+- `naming` - born-correct, de-collided resource labels.
+- `core` - run, paths, logging, artifacts.
 
 A new provider does not rewrite coverage math, the round-trip oracle, packaging,
 reference rewiring, redaction, or naming. It writes everything that touches the

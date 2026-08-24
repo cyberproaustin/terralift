@@ -53,7 +53,7 @@
 | aws_volume_attachment | ? | `device_name:volume-id:instance-id` | sub-resource; not RE-enumerable |
 | aws_ebs_snapshot | ec2:snapshot | `snap-id` | |
 | aws_ebs_snapshot_copy | ec2:snapshot | `snap-id` (unverified) | no Import section found in provider docs; presumed same as aws_ebs_snapshot |
-| aws_spot_instance_request | ec2:spot-instances-request | — | no import support (no Import section in provider docs); note RE type is plural "instances" |
+| aws_spot_instance_request | ec2:spot-instances-request | - | no import support (no Import section in provider docs); note RE type is plural "instances" |
 | aws_spot_fleet_request | ec2:spot-fleet-request | `sfr-id` | |
 | aws_placement_group | ec2:placement-group | `name` | |
 | aws_ec2_capacity_reservation | ec2:capacity-reservation | `cr-id` | |

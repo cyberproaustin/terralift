@@ -1,4 +1,4 @@
-# TerraLift GCP stress seed — free/near-free types chosen to exercise the
+# TerraLift GCP stress seed - free/near-free types chosen to exercise the
 # path-shaped import-ID derivation (projects/.../locations/.../<kind>/<name>),
 # plus a Secret Manager secret WITH a value (control-plane test) and a
 # 0.0.0.0/0 firewall (exposure). e2-micro is free-tier. Torn down immediately.
@@ -141,7 +141,7 @@ resource "google_kms_crypto_key" "key" {
 }
 
 # --- DNS (managed zone import: projects/{{project}}/managedZones/{{name}};
-#     record set import: {{project}}/{{zone}}/{{name}}/{{type}} — tricky) ---
+#     record set import: {{project}}/{{zone}}/{{name}}/{{type}} - tricky) ---
 resource "google_dns_managed_zone" "zone" {
   name        = "tl-stress-zone"
   dns_name    = "tl-stress.example.com."

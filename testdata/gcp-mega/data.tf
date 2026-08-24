@@ -1,4 +1,4 @@
-# ---- Cloud SQL (db-f1-micro Postgres — cheapest tier) ------------------------
+# ---- Cloud SQL (db-f1-micro Postgres - cheapest tier) ------------------------
 resource "google_sql_database_instance" "main" {
   name             = "${var.prefix}-pg-${random_id.suffix.hex}"
   database_version = "POSTGRES_15"
@@ -37,7 +37,7 @@ resource "google_sql_user" "app" {
   password = "S3cur3P@ssw0rd!2026" # matches the intentionally-insecure literal reused in app.tf
 }
 
-# ---- BigQuery (on-demand — no reserved slots) --------------------------------
+# ---- BigQuery (on-demand - no reserved slots) --------------------------------
 resource "google_bigquery_dataset" "analytics" {
   dataset_id                 = "${var.prefix}_analytics"
   location                   = "US"

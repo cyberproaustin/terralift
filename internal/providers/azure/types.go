@@ -50,8 +50,8 @@ func azureTypeToTFType(azureType string) string {
 
 // azureTypeToTFTypeKind resolves the ARM types whose Terraform type is NOT
 // determined by the ARM type alone. Microsoft.Web/sites (and its slots) is a single
-// ARM type covering four Terraform resources — Windows vs Linux, web app vs
-// function app — discriminated only by the `kind` property ("app", "app,linux",
+// ARM type covering four Terraform resources - Windows vs Linux, web app vs
+// function app - discriminated only by the `kind` property ("app", "app,linux",
 // "functionapp", "functionapp,linux", plus ",container" variants). The static map
 // can only guess, which mislabels every Windows app as Linux; Resource Graph
 // already projects `kind`, so use it. Falls back to the static map when kind is

@@ -14,7 +14,7 @@ type MissingResource struct {
 	Container string `json:"container"`
 	// TFType is the Terraform type resolved during enumeration. EMPTY means there is
 	// genuinely no mapping (an unsupported type). NON-EMPTY means we knew how to
-	// onboard it and the EXPORT failed — most often because the calling principal
+	// onboard it and the EXPORT failed - most often because the calling principal
 	// lacks a required action (e.g. Reader cannot call
 	// Microsoft.Storage/storageAccounts/listKeys/action, so the provider read 403s and
 	// the resource never reaches the generated HCL). Reporting both as "unsupported
@@ -36,7 +36,7 @@ type CoverageReport struct {
 }
 
 // Coverage computes the gap: enumerated IDs that were neither exported nor
-// intentionally excluded. Coverage % = covered / (enumerated − excluded).
+// intentionally excluded. Coverage % = covered / (enumerated - excluded).
 // IDs are compared case-insensitively; Missing is sorted for stable diffs.
 func Coverage(enumeratedIDs, exportedIDs, excludedIDs []string, meta map[string]MissingResource) CoverageReport {
 	exp := toSet(exportedIDs)

@@ -1,7 +1,7 @@
 // Package aws implements the CloudProvider contract for Amazon Web Services:
 // AWS Resource Explorer enumeration (cross-region floor + IAM/exposure enrichers)
 // and a born-correct export via native Terraform import blocks +
-// `plan -generate-config-out` (the same path as the GCP provider — no external
+// `plan -generate-config-out` (the same path as the GCP provider - no external
 // export tool). Scope is an account; the per-resource container is its region
 // (global-service resources land in a "global" stack).
 package aws
@@ -45,7 +45,7 @@ func (p *Provider) Templates() provider.ProviderTemplates {
 			"region": "region", "availability_zone": "availability_zone",
 		},
 		// Remote state on S3 with NATIVE locking (use_lockfile, no DynamoDB) and
-		// keyless auth (the workflow assumes an IAM role via OIDC — no keys on disk).
+		// keyless auth (the workflow assumes an IAM role via OIDC - no keys on disk).
 		BackendTF: `terraform {
   backend "s3" {
     use_lockfile = true

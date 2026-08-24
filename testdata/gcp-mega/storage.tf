@@ -4,7 +4,7 @@ resource "google_storage_bucket" "public" {
   location                    = "US"
   force_destroy               = true
   uniform_bucket_level_access = true
-  # Intentionally no public_access_prevention override — left open so the
+  # Intentionally no public_access_prevention override - left open so the
   # allUsers binding below actually grants public read.
 }
 

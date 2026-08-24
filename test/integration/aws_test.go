@@ -37,7 +37,7 @@ func TestIntegrationAWS(t *testing.T) {
 	terraformSeed(t, "seeds/aws", nil)
 
 	// The seed exercises networking rewiring (VPC/subnet/SG), IAM roles, a Step
-	// Functions state machine and a CodeBuild project — the latter two also drive
+	// Functions state machine and a CodeBuild project - the latter two also drive
 	// the cross-stack role data-source path (their role lives in the global stack).
 	// Each is keyed by its unique tl-it-* name so a pre-existing account resource of
 	// the same type cannot mask a miss.

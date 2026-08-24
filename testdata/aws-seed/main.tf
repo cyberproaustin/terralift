@@ -35,7 +35,7 @@ resource "aws_s3_bucket" "logs" {
   tags          = { app = "terralift-seed", tier = "logs" }
 }
 
-# --- VPC + security group (import id = vpc-…/sg-… ids; 0.0.0.0/0 = exposure) ---
+# --- VPC + security group (import id = vpc-.../sg-... ids; 0.0.0.0/0 = exposure) ---
 resource "aws_vpc" "main" {
   cidr_block = "10.42.0.0/16"
   tags       = { app = "terralift-seed", Name = "terralift-seed-vpc" }

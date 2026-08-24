@@ -73,7 +73,7 @@ func TestToMigrationNestedAndIdempotent(t *testing.T) {
 
 // With ContainerRefAttr/Type set, resource_group_name is rewritten to REFERENCE the
 // container's azurerm_resource_group resource (so name_prefix/suffix reaches it),
-// consistently with resources that already reference it — never a bare variable.
+// consistently with resources that already reference it - never a bare variable.
 func TestToMigrationContainerRef(t *testing.T) {
 	src := `resource "azurerm_resource_group" "labresource" {
   name     = "LabResource"
@@ -93,7 +93,7 @@ resource "azurerm_storage_account" "b" {
 		ContainerRefType: "azurerm_resource_group",
 	}
 	out := ToMigration(src, rule)
-	// The literal RG name is now a reference, matching sibling b — and no bare variable.
+	// The literal RG name is now a reference, matching sibling b - and no bare variable.
 	if strings.Count(out, "resource_group_name = azurerm_resource_group.labresource.name") != 2 {
 		t.Errorf("both resources should reference the RG resource:\n%s", out)
 	}

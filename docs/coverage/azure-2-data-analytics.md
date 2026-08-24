@@ -21,7 +21,7 @@
 | azurerm_postgresql_flexible_server_database | Microsoft.DBforPostgreSQL/flexibleServers/databases | `.../flexibleServers/{server}/databases/{db}` | sub-resource of server |
 | azurerm_postgresql_flexible_server_firewall_rule | Microsoft.DBforPostgreSQL/flexibleServers/firewallRules | `.../flexibleServers/{server}/firewallRules/{rule}` | |
 | azurerm_postgresql_flexible_server_configuration | Microsoft.DBforPostgreSQL/flexibleServers/configurations | `.../flexibleServers/{server}/configurations/{name}` | default/singleton setting, same caveat as MySQL configuration |
-| azurerm_mariadb_server / _database / _firewall_rule / _configuration / _virtual_network_rule | Microsoft.DBforMariaDB/* | n/a | REMOVED from provider; Azure retiring MariaDB single server (Sept 2025); no replacement resource — migrate to `azurerm_mysql_flexible_server` |
+| azurerm_mariadb_server / _database / _firewall_rule / _configuration / _virtual_network_rule | Microsoft.DBforMariaDB/* | n/a | REMOVED from provider; Azure retiring MariaDB single server (Sept 2025); no replacement resource - migrate to `azurerm_mysql_flexible_server` |
 | azurerm_cosmosdb_account | Microsoft.DocumentDB/databaseAccounts | `.../providers/Microsoft.DocumentDB/databaseAccounts/{account}` | keys/connection strings are exported attrs, not imported as separate state |
 | azurerm_cosmosdb_sql_database | Microsoft.DocumentDB/databaseAccounts/sqlDatabases | `.../databaseAccounts/{account}/sqlDatabases/{db}` | sub-resource of account |
 | azurerm_cosmosdb_sql_container | Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers | `.../sqlDatabases/{db}/containers/{container}` | sub-resource of database |
@@ -42,7 +42,7 @@
 | azurerm_synapse_integration_runtime_self_hosted | Microsoft.Synapse/workspaces/integrationRuntimes | `.../workspaces/{ws}/integrationRuntimes/{ir}` | |
 | azurerm_data_factory | Microsoft.DataFactory/factories | `.../providers/Microsoft.DataFactory/factories/{factory}` | |
 | azurerm_data_factory_pipeline | Microsoft.DataFactory/factories/pipelines | `.../factories/{factory}/pipelines/{pipeline}` | sub-resource of factory |
-| azurerm_data_factory_linked_service_azure_blob_storage | Microsoft.DataFactory/factories/linkedservices | `.../factories/{factory}/linkedservices/{name}` | 1 of ~22 `linked_service_*`/`linked_custom_service` TF resources sharing this same ARM type/path — only ARM `properties.type` differs per kind |
+| azurerm_data_factory_linked_service_azure_blob_storage | Microsoft.DataFactory/factories/linkedservices | `.../factories/{factory}/linkedservices/{name}` | 1 of ~22 `linked_service_*`/`linked_custom_service` TF resources sharing this same ARM type/path - only ARM `properties.type` differs per kind |
 | azurerm_data_factory_linked_service_azure_databricks | Microsoft.DataFactory/factories/linkedservices | `.../factories/{factory}/linkedservices/{name}` | |
 | azurerm_data_factory_linked_service_azure_file_storage | Microsoft.DataFactory/factories/linkedservices | `.../factories/{factory}/linkedservices/{name}` | |
 | azurerm_data_factory_linked_service_azure_function | Microsoft.DataFactory/factories/linkedservices | `.../factories/{factory}/linkedservices/{name}` | |
@@ -111,7 +111,7 @@
 | azurerm_stream_analytics_output_table | Microsoft.StreamAnalytics/streamingjobs/outputs | `.../streamingjobs/{job}/outputs/{name}` | |
 | azurerm_stream_analytics_function_javascript_uda | Microsoft.StreamAnalytics/streamingjobs/functions | `.../streamingjobs/{job}/functions/{name}` | shares ARM type/path with UDF variant below |
 | azurerm_stream_analytics_function_javascript_udf | Microsoft.StreamAnalytics/streamingjobs/functions | `.../streamingjobs/{job}/functions/{name}` | |
-| azurerm_hdinsight_hadoop_cluster | Microsoft.HDInsight/clusters | `.../providers/Microsoft.HDInsight/clusters/{cluster}` | all 4 HDInsight cluster-kind TF resources share this same ARM type/path — only the `kind`/config differs |
+| azurerm_hdinsight_hadoop_cluster | Microsoft.HDInsight/clusters | `.../providers/Microsoft.HDInsight/clusters/{cluster}` | all 4 HDInsight cluster-kind TF resources share this same ARM type/path - only the `kind`/config differs |
 | azurerm_hdinsight_spark_cluster | Microsoft.HDInsight/clusters | `.../providers/Microsoft.HDInsight/clusters/{cluster}` | |
 | azurerm_hdinsight_kafka_cluster | Microsoft.HDInsight/clusters | `.../providers/Microsoft.HDInsight/clusters/{cluster}` | |
 | azurerm_hdinsight_interactive_query_cluster | Microsoft.HDInsight/clusters | `.../providers/Microsoft.HDInsight/clusters/{cluster}` | |

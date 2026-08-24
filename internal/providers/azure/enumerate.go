@@ -37,7 +37,7 @@ func enumerate(ctx context.Context, run *core.Run) (*model.Inventory, error) {
 			continue
 		}
 		// Resource Graph lowercases the `resourceGroup` column, but aztfexport (Phase 3) matches the
-		// resource-group name CASE-SENSITIVELY — restore the real casing so the export step finds it.
+		// resource-group name CASE-SENSITIVELY - restore the real casing so the export step finds it.
 		if c, ok := canon[strings.ToLower(res.Container)]; ok {
 			res.Container = c
 		}
@@ -77,7 +77,7 @@ var scopeRGRe = regexp.MustCompile(`(?i)/resourcegroups/([^/]+)`)
 
 // filterIAMByContainer drops role assignments outside the container filter so a
 // scoped run's hygiene report doesn't reference resource groups the user
-// excluded. Subscription-level bindings (no resourceGroups segment) are kept —
+// excluded. Subscription-level bindings (no resourceGroups segment) are kept -
 // they apply to the whole subscription, including the targeted groups.
 func filterIAMByContainer(inv *model.Inventory, want map[string]bool) {
 	kept := inv.IAM[:0]
@@ -152,7 +152,7 @@ func enrichIAM(ctx context.Context, sub string, inv *model.Inventory, run *core.
 			PrincipalID:   str(a["principalId"]),
 			PrincipalType: str(a["principalType"]),
 			Role:          name,
-			RoleID:        roleDefID, // full roleDefinitions/<guid> path — used if name is an unresolved guid
+			RoleID:        roleDefID, // full roleDefinitions/<guid> path - used if name is an unresolved guid
 			Scope:         scope,
 			Privileged:    priv,
 		}

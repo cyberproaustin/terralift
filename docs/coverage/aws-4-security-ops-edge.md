@@ -134,7 +134,7 @@
 | aws_sesv2_configuration_set | ses:configuration-set | `configuration_set_name` | shares `ses:configuration-set` RE type with v1 |
 | aws_ses_receipt_rule | ? | `rule_set_name:rule_name` | sub-resource of receipt rule set (also not RE-enumerable); not RE-enumerable |
 | aws_sns_platform_application | ? | `arn` | not RE-enumerable (RE only covers `sns:topic`) |
-| aws_xray_sampling_rule | xray:sampling-rule | `rule name` | AWS provisions a built-in cloud-managed "Default" rule in every account/region — appears in enumeration but is not user-created |
+| aws_xray_sampling_rule | xray:sampling-rule | `rule name` | AWS provisions a built-in cloud-managed "Default" rule in every account/region - appears in enumeration but is not user-created |
 | aws_xray_group | ? | `arn` | not RE-enumerable (RE only covers `xray:sampling-rule`) |
 | aws_servicecatalogappregistry_application | servicecatalog:applications | `id` | AppRegistry, not classic Service Catalog |
 | aws_servicecatalogappregistry_attribute_group | servicecatalog:attribute-groups | `id` | AppRegistry, not classic Service Catalog |

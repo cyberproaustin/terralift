@@ -68,13 +68,13 @@ resource "google_cloud_run_v2_service" "api" {
         value = google_sql_user.app.name
       }
       env {
-        # INSECURE: plaintext DB password literal — TerraLift's secrets review
+        # INSECURE: plaintext DB password literal - TerraLift's secrets review
         # should flag this and refuse to ship it as-is.
         name  = "DB_PASSWORD"
         value = "S3cur3P@ssw0rd!2026"
       }
       env {
-        # INSECURE: plaintext API key literal. (Value is a scrubbed placeholder — a
+        # INSECURE: plaintext API key literal. (Value is a scrubbed placeholder - a
         # realistic sk_live_ literal trips GitHub push protection; TerraLift flags this
         # by the STRIPE_API_KEY key name regardless of the value.)
         name  = "STRIPE_API_KEY"
@@ -97,7 +97,7 @@ resource "google_cloud_run_v2_service" "api" {
         value = "support@tlmega-lab.example.com"
       }
       env {
-        # SECURE: Secret Manager reference, not a literal value — the pattern
+        # SECURE: Secret Manager reference, not a literal value - the pattern
         # TerraLift should ship as-is (a reference, never the resolved value).
         name = "DB_ROOT_PASSWORD"
         value_source {
@@ -186,7 +186,7 @@ resource "google_cloudfunctions2_function" "worker" {
       CACHE_ENABLED      = "true"
       # INSECURE: connection string with an embedded password.
       DATABASE_URL = "postgresql://${google_sql_user.app.name}:S3cur3P@ssw0rd!2026@${google_sql_database_instance.main.public_ip_address}:5432/${google_sql_database.app.name}"
-      # INSECURE: literal API key. (Scrubbed placeholder — a realistic AIza… literal
+      # INSECURE: literal API key. (Scrubbed placeholder - a realistic AIza... literal
       # trips GitHub push protection; flagged by the THIRD_PARTY_API_KEY key name.)
       THIRD_PARTY_API_KEY = "PLACEHOLDER_google_api_key_do_not_use"
       SLACK_WEBHOOK_URL   = "https://hooks.slack.com/services/T00000/B00000/XXXXXXXXXXXXXXXXXXXXXXXX"

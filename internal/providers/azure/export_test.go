@@ -86,7 +86,7 @@ func TestSortedContainers(t *testing.T) {
 func TestWriteImportBlocksFromState(t *testing.T) {
 	dir := t.TempDir()
 	// A resource "id" with a template marker (must be escaped); a data resource (must
-	// be skipped — never leak data-plane values); a managed resource whose HCL wasn't
+	// be skipped - never leak data-plane values); a managed resource whose HCL wasn't
 	// authored (must be filtered by `generated`); an empty-id instance (skip); and an
 	// index_key resource (must render the indexed address).
 	state := `{
@@ -145,7 +145,7 @@ func TestWriteImportBlocksFromState(t *testing.T) {
 }
 
 func TestWriteImportBlocksFromStateNoState(t *testing.T) {
-	// Missing state is benign (hcl-only / empty RG) — no error, no file.
+	// Missing state is benign (hcl-only / empty RG) - no error, no file.
 	dir := t.TempDir()
 	n, err := writeImportBlocksFromState(dir, nil)
 	if err != nil || n != 0 {

@@ -9,7 +9,7 @@ import (
 
 // deriveImportID returns the Terraform import ID for a resource. AWS import IDs
 // are wildly inconsistent per type: most are the bare resource id (the ARN's
-// last segment — vpc-…, sg-…, a bucket/role/function name), but some import by
+// last segment - vpc-..., sg-..., a bucket/role/function name), but some import by
 // full ARN, some preserve an embedded-slash path, and a few need a reconstructed
 // form. The result is HCL-template-escaped for parity with the other providers.
 func deriveImportID(r *model.Resource) string {
@@ -36,7 +36,7 @@ var importIDOverride = map[string]func(r *model.Resource) string{
 	"aws_lb_listener":           byARN,
 	"aws_ecs_task_definition":   byARN, // imports by ARN, not the family:revision the ARN's last segment gives
 	// A key pair imports by its NAME, but Resource Explorer reports it by id
-	// (key-…). authorKeyPairs stashes the real KeyName on the resource once fetched.
+	// (key-...). authorKeyPairs stashes the real KeyName on the resource once fetched.
 	"aws_key_pair": func(r *model.Resource) string {
 		if kn, _ := r.Properties["tl_keyname"].(string); kn != "" {
 			return kn
@@ -44,7 +44,7 @@ var importIDOverride = map[string]func(r *model.Resource) string{
 		return arnName(r.ID)
 	},
 
-	// Hierarchical / slashed names — the ARN's last segment truncates them, so
+	// Hierarchical / slashed names - the ARN's last segment truncates them, so
 	// take the resource part (after the 5th ':') and strip the type token,
 	// PRESERVING embedded slashes.
 	"aws_cloudwatch_log_group": func(r *model.Resource) string { // -> /aws/lambda/x
@@ -57,7 +57,7 @@ var importIDOverride = map[string]func(r *model.Resource) string{
 	"aws_ecs_service": func(r *model.Resource) string { // -> cluster/service
 		return strings.TrimPrefix(arnResource(r.ID), "service/")
 	},
-	// KMS alias imports as the full "alias/…" (may contain slashes).
+	// KMS alias imports as the full "alias/..." (may contain slashes).
 	"aws_kms_alias": func(r *model.Resource) string { return arnResource(r.ID) },
 	// EventBridge rules import as "{bus}/{rule}" (bare bus "default").
 	"aws_cloudwatch_event_rule": func(r *model.Resource) string {

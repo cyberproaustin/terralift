@@ -1,4 +1,4 @@
-# TerraLift Azure stress seed — broad native-type coverage, FREE/near-free +
+# TerraLift Azure stress seed - broad native-type coverage, FREE/near-free +
 # cheapest compute SKU (B1s VM), all inside one resource group that is deleted
 # entirely at teardown. Data-plane control tests front and center: Key Vault
 # secret + key, and storage container/queue/table (must be captured as
@@ -35,7 +35,7 @@ resource "azurerm_resource_group" "rg" {
 }
 
 ############################################
-# Storage — data-plane content control test
+# Storage - data-plane content control test
 ############################################
 resource "azurerm_storage_account" "sa" {
   name                     = local.suffix
@@ -69,7 +69,7 @@ resource "azurerm_storage_share" "sh" {
 }
 
 ############################################
-# Key Vault — data-plane secret material control test
+# Key Vault - data-plane secret material control test
 ############################################
 resource "azurerm_key_vault" "kv" {
   name                       = "tl-stress-kv-81106"
@@ -173,7 +173,7 @@ resource "azurerm_network_interface" "nic" {
 }
 
 ############################################
-# Compute — cheapest SKU (B1s), torn down immediately
+# Compute - cheapest SKU (B1s), torn down immediately
 ############################################
 resource "azurerm_managed_disk" "disk" {
   name                 = "tl-stress-disk"

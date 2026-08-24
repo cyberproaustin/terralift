@@ -6,7 +6,7 @@
 // IMPORTANT (see docs/DESIGN-DECISIONS.md, ADR-001): this redactor scrubs ONLY
 // unambiguous single secret values (top-level password/secret_string/*_access_key/
 // etc. and scoped rules). It intentionally does NOT blank application config maps
-// (app_settings, env vars) — those SHIP and are flagged in reports/secrets-review.md.
+// (app_settings, env vars) - those SHIP and are flagged in reports/secrets-review.md.
 // Do not "fix" a plaintext secret in a config map by blanking the map here.
 package hcl
 
@@ -53,8 +53,8 @@ const (
 	// attribute is required, protected with lifecycle.ignore_changes so a later
 	// apply does not overwrite the real value with the blank.
 	Scalar Kind = iota
-	// MapBlock: `attr = { KEY = "secret" … }`. The whole block is REMOVED (these
-	// attributes are optional — dropping them leaves the live values unmanaged).
+	// MapBlock: `attr = { KEY = "secret" ... }`. The whole block is REMOVED (these
+	// attributes are optional - dropping them leaves the live values unmanaged).
 	MapBlock
 	// JSONEnv: a JSON string/heredoc (e.g. ECS container_definitions) whose
 	// `environment[].value` entries are secret. Values are blanked in-place and the
@@ -158,9 +158,9 @@ func braceDelta(l string) int {
 			inStr = !inStr
 		case inStr:
 		case c == '#':
-			return depth // # comment — rest of line is not structure
+			return depth // # comment - rest of line is not structure
 		case c == '/' && i+1 < len(l) && l[i+1] == '/':
-			return depth // // comment (valid HCL) — rest of line is not structure
+			return depth // // comment (valid HCL) - rest of line is not structure
 		case c == '{':
 			depth++
 		case c == '}':
@@ -179,12 +179,12 @@ func rangeContains(lines []string, b block, needle string) bool {
 	return false
 }
 
-// removeSecretAttrs deletes a `<name> = …` line whose name is in the set, but ONLY
+// removeSecretAttrs deletes a `<name> = ...` line whose name is in the set, but ONLY
 // at a resource block's TOP LEVEL (depth 1). This is critical: the exact-name
-// secrets (password, auth_token, client_secret, connection_string, …) are also
-// common app-config KEY names, and app config is shipped intact — matching by bare
+// secrets (password, auth_token, client_secret, connection_string, ...) are also
+// common app-config KEY names, and app config is shipped intact - matching by bare
 // name anywhere would silently delete an env var literally named CLIENT_SECRET.
-// Real single-secret attributes (aws_db_instance.password, secret_string, …) live
+// Real single-secret attributes (aws_db_instance.password, secret_string, ...) live
 // at depth 1, so restricting there scrubs them while leaving nested config maps
 // alone. Heredoc bodies are consumed; the enclosing resource type is tracked (and
 // reset on block exit) so each removal is reported accurately.
@@ -201,7 +201,7 @@ func removeSecretAttrs(lines []string, names []string) []Redaction {
 	depth := 0
 	heredoc := ""
 	for i := 0; i < len(lines); i++ {
-		if heredoc != "" { // inside a heredoc body — never a top-level attr
+		if heredoc != "" { // inside a heredoc body - never a top-level attr
 			if strings.TrimSpace(lines[i]) == heredoc {
 				heredoc = ""
 			}
@@ -234,9 +234,9 @@ func removeSecretAttrs(lines []string, names []string) []Redaction {
 	return events
 }
 
-// blankScalar blanks EVERY `attr = …` in a block to "" (heredoc-aware). Blanking
+// blankScalar blanks EVERY `attr = ...` in a block to "" (heredoc-aware). Blanking
 // all occurrences (not just the first) matters when the same attribute name
-// repeats in sibling nested blocks — a first-match-only scrub would leak the rest.
+// repeats in sibling nested blocks - a first-match-only scrub would leak the rest.
 func blankScalar(lines []string, b block, attr string) int {
 	re := regexp.MustCompile(`^(\s*)` + regexp.QuoteMeta(attr) + `\s*=\s*(.*)$`)
 	n := 0
@@ -254,7 +254,7 @@ func blankScalar(lines []string, b block, attr string) int {
 	return n
 }
 
-// blankMapValues removes EVERY `attr = { … }` block (optional attributes: dropping
+// blankMapValues removes EVERY `attr = { ... }` block (optional attributes: dropping
 // them leaves the live values unmanaged rather than overwritten). All occurrences
 // are removed so a repeated map in sibling nested blocks can't leak.
 func blankMapValues(lines []string, b block, attr string) int {
@@ -351,9 +351,9 @@ func blankJSONContainerEnv(raw string) (string, bool) {
 }
 
 // injectIgnoreChanges makes sure every attr in attrs is covered by a
-// `lifecycle { ignore_changes = […] }` guard, so a later apply won't overwrite the
+// `lifecycle { ignore_changes = [...] }` guard, so a later apply won't overwrite the
 // blanked (real) value with "". It MERGES into an existing lifecycle block rather
-// than bailing — a pre-existing lifecycle (e.g. prevent_destroy) must not leave a
+// than bailing - a pre-existing lifecycle (e.g. prevent_destroy) must not leave a
 // blanked REQUIRED secret unprotected, which would let the next apply push the
 // empty string over the live credential.
 func injectIgnoreChanges(lines []string, b block, attrs map[string]bool) {
@@ -384,7 +384,7 @@ func injectIgnoreChanges(lines []string, b block, attrs map[string]bool) {
 		}
 	}
 
-	if lcOpen == -1 { // no lifecycle block — insert a fresh one before the closing brace
+	if lcOpen == -1 { // no lifecycle block - insert a fresh one before the closing brace
 		lc := "  lifecycle {\n    ignore_changes = [" + strings.Join(names, ", ") + "]\n  }"
 		lines[b.end] = lc + "\n" + lines[b.end]
 		return

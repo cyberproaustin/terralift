@@ -4,7 +4,7 @@
 |---|---|---|---|
 | google_compute_instance | compute.googleapis.com/Instance | `projects/{{project}}/zones/{{zone}}/instances/{{name}}` | |
 | google_compute_instance_template | compute.googleapis.com/InstanceTemplate | `projects/{{project}}/global/instanceTemplates/{{name}}` | |
-| google_compute_instance_group | compute.googleapis.com/InstanceGroup | `projects/{{project}}/zones/{{zone}}/instanceGroups/{{name}}` | unmanaged IGs only — the IG backing a MIG is owned by google_compute_instance_group_manager, don't also import separately |
+| google_compute_instance_group | compute.googleapis.com/InstanceGroup | `projects/{{project}}/zones/{{zone}}/instanceGroups/{{name}}` | unmanaged IGs only - the IG backing a MIG is owned by google_compute_instance_group_manager, don't also import separately |
 | google_compute_instance_group_manager | compute.googleapis.com/InstanceGroupManager | `projects/{{project}}/zones/{{zone}}/instanceGroupManagers/{{name}}` | |
 | google_compute_region_instance_group_manager | compute.googleapis.com/InstanceGroupManager | `{{name}}` | provider docs list only bare `{{name}}` (region/project resolved from provider config), unlike the zonal resource |
 | google_compute_disk | compute.googleapis.com/Disk | `projects/{{project}}/zones/{{zone}}/disks/{{name}}` | |
@@ -18,12 +18,12 @@
 | google_compute_firewall | compute.googleapis.com/Firewall | `projects/{{project}}/global/firewalls/{{name}}` | |
 | google_compute_route | compute.googleapis.com/Route | `projects/{{project}}/global/routes/{{name}}` | GCP-auto-created default/subnet routes (`default-route-*`) shouldn't be imported/managed |
 | google_compute_router | compute.googleapis.com/Router | `projects/{{project}}/regions/{{region}}/routers/{{name}}` | |
-| google_compute_router_nat | ? | `projects/{{project}}/regions/{{region}}/routers/{{router}}/{{name}}` | not CAI-enumerable — NAT config is a nested field on the parent Router asset, no separate asset type; sub-resource of google_compute_router |
+| google_compute_router_nat | ? | `projects/{{project}}/regions/{{region}}/routers/{{router}}/{{name}}` | not CAI-enumerable - NAT config is a nested field on the parent Router asset, no separate asset type; sub-resource of google_compute_router |
 | google_compute_vpn_gateway | compute.googleapis.com/TargetVpnGateway | `projects/{{project}}/regions/{{region}}/targetVpnGateways/{{name}}` | classic VPN, not HA VPN |
 | google_compute_vpn_tunnel | compute.googleapis.com/VpnTunnel | `projects/{{project}}/regions/{{region}}/vpnTunnels/{{name}}` | |
 | google_compute_ha_vpn_gateway | compute.googleapis.com/VpnGateway | `projects/{{project}}/regions/{{region}}/vpnGateways/{{name}}` | |
 | google_compute_external_vpn_gateway | compute.googleapis.com/ExternalVpnGateway | `projects/{{project}}/global/externalVpnGateways/{{name}}` | |
-| google_compute_network_peering | ? | `{{project_id}}/{{network_id}}/{{peering_id}}` | not CAI-enumerable — peering entries live in the parent Network asset's `peerings[]` field, no separate asset type |
+| google_compute_network_peering | ? | `{{project_id}}/{{network_id}}/{{peering_id}}` | not CAI-enumerable - peering entries live in the parent Network asset's `peerings[]` field, no separate asset type |
 | google_compute_network_peering_routes_config | ? | `projects/{{project}}/global/networks/{{network}}/networkPeerings/{{peering}}` | not CAI-enumerable; config sub-resource of a peering |
 | google_compute_forwarding_rule | compute.googleapis.com/ForwardingRule | `projects/{{project}}/regions/{{region}}/forwardingRules/{{name}}` | |
 | google_compute_global_forwarding_rule | compute.googleapis.com/GlobalForwardingRule | `projects/{{project}}/global/forwardingRules/{{name}}` | |
@@ -40,7 +40,7 @@
 | google_compute_health_check | compute.googleapis.com/HealthCheck | `projects/{{project}}/global/healthChecks/{{name}}` | |
 | google_compute_http_health_check | compute.googleapis.com/HttpHealthCheck | `projects/{{project}}/global/httpHealthChecks/{{name}}` | legacy health check type |
 | google_compute_url_map | compute.googleapis.com/UrlMap | `projects/{{project}}/global/urlMaps/{{name}}` | |
-| google_compute_ssl_certificate | compute.googleapis.com/SslCertificate | `projects/{{project}}/global/sslCertificates/{{name}}` | self-managed certs; same CAI type & import ID as google_compute_managed_ssl_certificate — must pick correct TF resource by the cert's `type` field |
+| google_compute_ssl_certificate | compute.googleapis.com/SslCertificate | `projects/{{project}}/global/sslCertificates/{{name}}` | self-managed certs; same CAI type & import ID as google_compute_managed_ssl_certificate - must pick correct TF resource by the cert's `type` field |
 | google_compute_managed_ssl_certificate | compute.googleapis.com/SslCertificate | `projects/{{project}}/global/sslCertificates/{{name}}` | Google-managed certs; see google_compute_ssl_certificate note |
 | google_compute_ssl_policy | compute.googleapis.com/SslPolicy | `projects/{{project}}/global/sslPolicies/{{name}}` | |
 | google_compute_network_endpoint_group | compute.googleapis.com/NetworkEndpointGroup | `projects/{{project}}/zones/{{zone}}/networkEndpointGroups/{{name}}` | container only; individual endpoints aren't imported |
@@ -55,7 +55,7 @@
 | google_compute_resource_policy | compute.googleapis.com/ResourcePolicy | `projects/{{project}}/regions/{{region}}/resourcePolicies/{{name}}` | |
 | google_compute_service_attachment | compute.googleapis.com/ServiceAttachment | `projects/{{project}}/regions/{{region}}/serviceAttachments/{{name}}` | |
 | google_storage_bucket | storage.googleapis.com/Bucket | `{{project_id}}/{{bucket}}` | also accepts bare `{{bucket}}` |
-| google_storage_bucket_iam_policy / _binding / _member | storage.googleapis.com/Bucket | `b/{{bucket}}` | 3 distinct TF resources sharing one import format — policy (authoritative), binding (per-role), member (per-role+principal); IAM policy is attached to the Bucket asset, not its own CAI asset type |
+| google_storage_bucket_iam_policy / _binding / _member | storage.googleapis.com/Bucket | `b/{{bucket}}` | 3 distinct TF resources sharing one import format - policy (authoritative), binding (per-role), member (per-role+principal); IAM policy is attached to the Bucket asset, not its own CAI asset type |
 | google_storage_bucket_object | not CAI-enumerable | no import | provider docs: "This resource does not support import"; objects aren't tracked as CAI assets |
 | google_storage_bucket_acl | not CAI-enumerable | no import | provider docs: "This resource does not support import"; ACL is a sub-field of the Bucket asset |
 | google_storage_default_object_acl | not CAI-enumerable | no import | provider docs: "This resource does not support import" |

@@ -19,8 +19,8 @@ resource "google_kms_crypto_key_iam_member" "gcs_encrypter" {
 }
 
 # ---- Secret Manager: the SECURE half of the key-comparison ------------------
-# Cloud Run (app.tf) references this by ID via value_source.secret_key_ref —
-# never a literal — the pattern TerraLift should ship as a reference, not a
+# Cloud Run (app.tf) references this by ID via value_source.secret_key_ref -
+# never a literal - the pattern TerraLift should ship as a reference, not a
 # captured value.
 resource "google_secret_manager_secret" "db_root_password" {
   secret_id = "${var.prefix}-db-root-password"

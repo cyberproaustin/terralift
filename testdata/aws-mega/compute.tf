@@ -1,5 +1,5 @@
 # Low-tier compute + containers: one t3.micro EC2 instance (+ EBS + explicit
-# ENI from network.tf), an (unattached — realistic brownfield orphan) launch
+# ENI from network.tf), an (unattached - realistic brownfield orphan) launch
 # template, an ECR repo, and the ECS Fargate cluster/task/service.
 
 data "aws_ami" "al2023" {
@@ -57,7 +57,7 @@ resource "aws_volume_attachment" "data" {
   instance_id = aws_instance.web.id
 }
 
-# Orphaned-but-plausible launch template — no ASG references it, which is a
+# Orphaned-but-plausible launch template - no ASG references it, which is a
 # very common brownfield finding (leftover from a decommissioned ASG).
 resource "aws_launch_template" "web" {
   name_prefix   = "${local.name}-lt-"
@@ -161,7 +161,7 @@ resource "aws_ecs_service" "app" {
   network_configuration {
     subnets          = [aws_subnet.public_a.id, aws_subnet.public_b.id]
     security_groups  = [aws_security_group.ecs.id]
-    assign_public_ip = true # no NAT gateway — image pulls need a public IP
+    assign_public_ip = true # no NAT gateway - image pulls need a public IP
   }
 
   load_balancer {

@@ -3,7 +3,7 @@ package azure
 // azureTypeToTFExtra extends azureTypeToTF with the full native-resource-type
 // sweep (docs/coverage/azure-*.md). Lower-cased ARM type -> a representative
 // azurerm_* type (several azurerm types can share one ARM type, e.g.
-// Microsoft.Web/sites; this map is for coverage CLASSIFICATION only — the actual
+// Microsoft.Web/sites; this map is for coverage CLASSIFICATION only - the actual
 // export type mapping is done authoritatively by aztfexport). Inert if stale.
 var azureTypeToTFExtra = map[string]string{
 	"microsoft.analysisservices/servers":                                                                  "azurerm_analysis_services_server",

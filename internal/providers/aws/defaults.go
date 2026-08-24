@@ -9,7 +9,7 @@ import (
 )
 
 // enrichDefaults marks AWS-managed default networking so the export can exclude
-// it — the default VPC (and its subnets/IGW), plus every VPC's auto-created
+// it - the default VPC (and its subnets/IGW), plus every VPC's auto-created
 // default security group, default network ACL, and main route table. These are
 // created automatically, can't be managed as regular resources, and importing
 // them would break a destroy/rebuild round-trip. Detection needs describe calls
@@ -48,7 +48,7 @@ func enrichDefaults(ctx context.Context, run *core.Run, inv *model.Inventory) {
 			igws, err2 := describeIDs(ctx, region, "ec2", "describe-internet-gateways", "--filters", "Name=attachment.vpc-id,Values="+v, "--query", "InternetGateways[].InternetGatewayId")
 			add(igws)
 			// A partial describe failure would silently leave default subnets/IGWs
-			// unmarked → imported → broken round-trip. Surface it loudly.
+			// unmarked -> imported -> broken round-trip. Surface it loudly.
 			if err1 != nil || err2 != nil {
 				run.Log.Warn("Enumerate", "defaults: region %s has a default VPC but a child describe failed (subnets/IGWs may be mis-imported): %v %v", region, err1, err2)
 			}
@@ -69,7 +69,7 @@ func enrichDefaults(ctx context.Context, run *core.Run, inv *model.Inventory) {
 }
 
 // enrichManagedENIs marks network interfaces that are created and owned by an AWS
-// service (RequesterManaged: ELB/NLB, VPC endpoints, NAT, RDS, Lambda, …) or that
+// service (RequesterManaged: ELB/NLB, VPC endpoints, NAT, RDS, Lambda, ...) or that
 // are attached to an instance (managed by that aws_instance). These are never
 // onboarded standalone: generate-config-out emits them with invalid config
 // (interface_type = "network_load_balancer", conflicting prefix args) that breaks
@@ -115,11 +115,11 @@ func isManagedENI(r *model.Resource) bool {
 }
 
 // enrichExposure populates the public-reachability signals the hygiene/lockdown
-// report needs — Resource Explorer's ARN floor carries none. Covers the two most
+// report needs - Resource Explorer's ARN floor carries none. Covers the two most
 // common (and highest-impact) AWS exposures: an S3 bucket made public via its
 // policy or ACL, and a security group that allows ingress from 0.0.0.0/0.
 func enrichExposure(ctx context.Context, run *core.Run, inv *model.Inventory) {
-	// S3 buckets — a per-bucket check (buckets are account-global).
+	// S3 buckets - a per-bucket check (buckets are account-global).
 	for _, r := range inv.Resources {
 		if r.NativeType != "s3:bucket" {
 			continue

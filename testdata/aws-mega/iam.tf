@@ -1,5 +1,5 @@
 # Several roles (managed + inline policies), an instance profile, a user,
-# and a group — with realistic per-service assume-role docs.
+# and a group - with realistic per-service assume-role docs.
 
 data "aws_iam_policy_document" "lambda_assume" {
   statement {

@@ -88,13 +88,13 @@ func caiToResource(r caiResource) *model.Resource {
 		props = r.VersionedResources[0].Resource
 	}
 	// Prefer a clean displayName, but many types (pubsub, secret) set it to the
-	// full resource path — fall back to the last path segment in that case.
+	// full resource path - fall back to the last path segment in that case.
 	name := r.DisplayName
 	if name == "" || strings.Contains(name, "/") {
 		name = r.Name[strings.LastIndex(r.Name, "/")+1:]
 	}
 	// A service account's name is its email; use just the account-id (before "@") so
-	// the born-correct label is `tlmega_compute`, not the whole …iam.gserviceaccount.com.
+	// the born-correct label is `tlmega_compute`, not the whole ...iam.gserviceaccount.com.
 	if r.AssetType == "iam.googleapis.com/ServiceAccount" {
 		if at := strings.Index(name, "@"); at > 0 {
 			name = name[:at]
@@ -104,11 +104,11 @@ func caiToResource(r caiResource) *model.Resource {
 	// Several CAI asset types map to DIFFERENT Terraform resources depending on the
 	// resource's scope (global vs regional vs zonal, or project vs billing/folder/org).
 	// CAI reports one asset type for all variants, so resolve the concrete type from
-	// the location / resource name — otherwise generate-config-out is handed the wrong
+	// the location / resource name - otherwise generate-config-out is handed the wrong
 	// resource type, its import fails, and the resource is silently dropped to a gap.
 	switch r.AssetType {
 	case "iam.googleapis.com/Role":
-		// project- vs org-scoped custom role — resolve from the resource name.
+		// project- vs org-scoped custom role - resolve from the resource name.
 		tf = customRoleType(r.Name)
 	case "compute.googleapis.com/ForwardingRule":
 		if strings.EqualFold(r.Location, "global") {
@@ -165,7 +165,7 @@ func caiToResource(r caiResource) *model.Resource {
 	case "cloudfunctions.googleapis.com/Function":
 		// 2nd-gen functions (the modern default) are a distinct Terraform resource
 		// from 1st-gen; the type map defaults to gen1. A gen2 function also surfaces
-		// as a run.googleapis.com/Service backing service — excludedReason drops that
+		// as a run.googleapis.com/Service backing service - excludedReason drops that
 		// twin so the function is managed once, through cloudfunctions2_function.
 		if env, _ := props["environment"].(string); env == "GEN_2" {
 			tf = "google_cloudfunctions2_function"
@@ -185,7 +185,7 @@ func caiToResource(r caiResource) *model.Resource {
 }
 
 // customRoleType picks the Terraform custom-role resource by the role's scope,
-// read from its CAI resource name (…/projects/… vs …/organizations/…). Folder
+// read from its CAI resource name (.../projects/... vs .../organizations/...). Folder
 // scope has no custom-role resource in the provider, so it also falls to project.
 func customRoleType(caiName string) string {
 	if strings.Contains(caiName, "/organizations/") {
@@ -258,7 +258,7 @@ func enrichIAM(ctx context.Context, scope string, inv *model.Inventory, run *cor
 	// Attach only RESOURCE-scoped bindings per resource. Container-scoped
 	// (project/folder/org) bindings live at the inventory level (inv.IAM) with
 	// their real Scope + Inherited flag, so consumers can resolve ancestry
-	// correctly — attaching all container bindings to every resource would be
+	// correctly - attaching all container bindings to every resource would be
 	// wrong for folder/org scope and needlessly bloat the inventory.
 	for id, res := range inv.Resources {
 		res.IAM = append(res.IAM, direct[id]...)
@@ -280,7 +280,7 @@ func enrichExposure(inv *model.Inventory, run *core.Run) {
 			}
 		}
 		// Firewall allowing world ingress. Only an ENABLED, INGRESS, ALLOW rule
-		// with an open source range is exposure — a disabled rule or a DENY from
+		// with an open source range is exposure - a disabled rule or a DENY from
 		// 0.0.0.0/0 (a protection) is not.
 		if res.NativeType == "compute.googleapis.com/Firewall" {
 			disabled, _ := res.Properties["disabled"].(bool)

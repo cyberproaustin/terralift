@@ -1,4 +1,4 @@
-# TerraLift native-resource coverage campaign — runbook
+# TerraLift native-resource coverage campaign - runbook
 
 **Purpose.** Verify TerraLift handles *every native (first-party) resource type* on AWS, GCP,
 and Azure before public release. "Native" = the cloud's own resources (Azure Firewall = yes,
@@ -12,23 +12,23 @@ the work survives interruptions and stays token- and cost-efficient.
 Creating every type is impossible (thousands of types; many cost real money). Whether TerraLift
 handles a type is decided by **three data facts**, none of which require creating the resource:
 
-1. **Enumeration → TF type mapping.** The enumerator's native-type → Terraform-type map must
+1. **Enumeration -> TF type mapping.** The enumerator's native-type -> Terraform-type map must
    include the type and map it correctly.
-   - AWS: `internal/providers/aws/types.go` `awsTypeToTF` (Resource Explorer `service:resource` → `aws_*`).
-   - GCP: `internal/providers/gcp/types.go` (CAI asset type `svc.googleapis.com/Kind` → `google_*`).
-   - Azure: **export rides on aztfexport's own ARM→azurerm mapping** (comprehensive, not ours).
+   - AWS: `internal/providers/aws/types.go` `awsTypeToTF` (Resource Explorer `service:resource` -> `aws_*`).
+   - GCP: `internal/providers/gcp/types.go` (CAI asset type `svc.googleapis.com/Kind` -> `google_*`).
+   - Azure: **export rides on aztfexport's own ARM->azurerm mapping** (comprehensive, not ours).
      Our `azureTypeToTF` is only for the coverage-classification display, so Azure is a
      *verification + classification* pass, not a from-scratch map build.
 2. **Import-ID rule** per type is correct (verifiable against provider docs, no resource needed).
    - AWS: `internal/providers/aws/importid.go` (`deriveImportID` + `importIDOverride`).
    - GCP: `internal/providers/gcp/importid.go`.
    - Azure: aztfexport derives it.
-3. **generate-config-out over-emit curation** for that type — only knowable by *touching* it.
+3. **generate-config-out over-emit curation** for that type - only knowable by *touching* it.
    This is the ONLY part that needs live testing, so we cheap-spot-test representative + tricky
-   types (see §6).
+   types (see section 6).
 
 So the deliverable per cloud = a **verified coverage checklist** (every native enumerable type +
-its TF mapping + import rule + status) → drives updates to the Go maps → then cheap live
+its TF mapping + import rule + status) -> drives updates to the Go maps -> then cheap live
 spot-testing. Full map coverage + spot-tested tricky types = "we're confident it works."
 
 ---
@@ -36,7 +36,7 @@ spot-testing. Full map coverage + spot-tested tricky types = "we're confident it
 ## 2. Environments (cost-conscious; tear down immediately)
 
 Use a **dedicated throwaway account, project, or subscription** for this work, never one
-that runs anything you care about. Record the specific identifiers somewhere local — they do
+that runs anything you care about. Record the specific identifiers somewhere local - they do
 not belong in a published repository.
 
 - **AWS**: a lab account with an IAM user for the tool, `us-east-1`, Resource Explorer LOCAL index. Free-tier VM = `t3.micro`.
@@ -46,7 +46,7 @@ not belong in a published repository.
 **Cost rules (non-negotiable):** definition-only free/near-free resources; cheapest compute SKUs
 ONLY and only when a type must be tested live; `terraform plan` and eyeball the resource list
 before any `apply`; tear down immediately after confirmation; `df -h /tmp` and clean scratchpad
-between runs (the aws/google providers are ~600MB each — use `TF_PLUGIN_CACHE_DIR`, but kill
+between runs (the aws/google providers are ~600MB each - use `TF_PLUGIN_CACHE_DIR`, but kill
 stray `terraform-provider-*` processes if you hit "text file busy").
 
 ---
@@ -54,16 +54,16 @@ stray `terraform-provider-*` processes if you hit "text file busy").
 ## 3. The agent wave process (how the lists get built)
 
 **Model:** bounded `sonnet` `general-purpose` agents, **one cloud at a time**, run in small waves
-(≤2 concurrent). Each agent covers a fixed batch of service families and **writes its result
-straight to a file** — that file IS the persistence, so a usage limit can never lose completed
+(<=2 concurrent). Each agent covers a fixed batch of service families and **writes its result
+straight to a file** - that file IS the persistence, so a usage limit can never lose completed
 batches. Verify each wave's files landed BEFORE launching the next wave. Never fan out dozens at once.
 
 **Batches** (files land in `docs/coverage/<cloud>-<n>-<families>.md`):
-- AWS-1 net/compute/storage · AWS-2 data/analytics · AWS-3 serverless/containers/integration · AWS-4 security/identity/ops/edge/other
-- GCP-1 compute/network/storage · GCP-2 data/analytics/bigdata · GCP-3 serverless/containers/devops · GCP-4 security/iam/ops/ml/other
-- AZURE-1 compute/network/storage · AZURE-2 data/analytics · AZURE-3 app/integration/containers · AZURE-4 security/identity/ops/ai/other
+- AWS-1 net/compute/storage | AWS-2 data/analytics | AWS-3 serverless/containers/integration | AWS-4 security/identity/ops/edge/other
+- GCP-1 compute/network/storage | GCP-2 data/analytics/bigdata | GCP-3 serverless/containers/devops | GCP-4 security/iam/ops/ml/other
+- AZURE-1 compute/network/storage | AZURE-2 data/analytics | AZURE-3 app/integration/containers | AZURE-4 security/identity/ops/ai/other
 
-**Agent task template (keep it terse — this controls token cost):**
+**Agent task template (keep it terse - this controls token cost):**
 - **CRITICAL: instruct the agent to do the research ITSELF (WebSearch/WebFetch only) and NOT spawn sub-agents / use the Task or Agent tool.** general-purpose agents can delegate; one did and exited without writing its file (no data lost thanks to the per-file persistence, but it wasted a run). Always include the no-delegation constraint.
 - Give ONE fixed scope: an explicit list of service families. No open-ended "everything."
 - Output = ONLY a markdown table, columns: `| terraform type | native enumerator type | import ID format | notes (gotchas only) |`.
@@ -79,9 +79,9 @@ batches. Verify each wave's files landed BEFORE launching the next wave. Never f
 
 ## 4. Per-wave checklist (do this every time)
 
-1. Launch the wave's ≤2 agents (each with its file path).
+1. Launch the wave's <=2 agents (each with its file path).
 2. On completion, **verify the file exists and looks sane**: `wc -l docs/coverage/<file>.md`, skim the header + a few rows, check the "unsure" list in the agent's reply.
-3. If a file is missing/empty → relaunch just that batch (others are safe).
+3. If a file is missing/empty -> relaunch just that batch (others are safe).
 4. Record progress in the coverage README / this campaign's memory so a fresh session knows what's done.
 5. Only then launch the next wave.
 
@@ -91,8 +91,8 @@ batches. Verify each wave's files landed BEFORE launching the next wave. Never f
 
 After a cloud's 4 files exist:
 1. Build the master checklist `docs/coverage/<cloud>-CHECKLIST.md`: merge the batch tables; add a
-   **Status** column — `mapped` (in the Go map), `add` (to add), `excluded` (cloud-managed default),
-   `no-import` (provider can't import — document as a known gap), `sub-resource` (handled via parent).
+   **Status** column - `mapped` (in the Go map), `add` (to add), `excluded` (cloud-managed default),
+   `no-import` (provider can't import - document as a known gap), `sub-resource` (handled via parent).
 2. Update the Go maps from the `add` rows:
    - AWS: extend `awsTypeToTF`; add `importIDOverride` entries for any non-default import ID; extend
      `awsManagedDefault` for new cloud-managed singletons.
@@ -113,7 +113,7 @@ over-emit). Reuse/extend the stress seeds (`testdata/<cloud>-stress/`). Per samp
 3. Run TerraLift phases 2,3,4 `--hcl-only`; confirm coverage (0 gap), `terraform validate` each stack,
    verify redaction (no seed secrets in generated HCL).
 4. Curate any new over-emit fields into `overEmitAttr` (add field name; re-validate; iterate).
-5. Round-trip the *cheap* subset (destroy seed → rebuild from generated HCL → `plan` = "No changes")
+5. Round-trip the *cheap* subset (destroy seed -> rebuild from generated HCL -> `plan` = "No changes")
    at least once per cloud; for VMs use import-plan-clean or immediate destroy to avoid double cost.
 6. Tear down; verify via direct API (not the lagging enumerator); force-delete secrets (recovery windows).
 
@@ -135,7 +135,7 @@ over-emit). Reuse/extend the stress seeds (`testdata/<cloud>-stress/`). Per samp
 - [ ] `<cloud>-CHECKLIST.md` complete; every native enumerable type has a Status.
 - [ ] Go maps updated so no user-resource type is an unexplained gap (`excluded`/`no-import` are documented, not silent).
 - [ ] `go build`/`vet`/`test` green.
-- [ ] Live spot-test: representative + all tricky types → 0 gap, validate clean, redaction verified, one round-trip.
+- [ ] Live spot-test: representative + all tricky types -> 0 gap, validate clean, redaction verified, one round-trip.
 - [ ] Torn down; cost confirmed negligible.
 
 When all three clouds hit "done": update the memories, commit, and it's ready to PR / release.

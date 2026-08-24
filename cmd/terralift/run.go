@@ -32,7 +32,7 @@ func onboardCmd() *cobra.Command {
 		Use:   "onboard",
 		Short: "Adopt live infrastructure into a plan-clean Terraform repo (import blocks).",
 		Long: `Enumerate the live infrastructure in a scope and generate a plan-clean Terraform
-repo that ADOPTS it via born-correct import blocks — running terraform plan on the
+repo that ADOPTS it via born-correct import blocks - running terraform plan on the
 result is a clean import (no create/destroy).`,
 		Args:    cobra.NoArgs,
 		Example: "  terralift onboard --cloud gcp --scope my-project-id",
@@ -145,7 +145,7 @@ func runPipeline(ctx context.Context, p provider.CloudProvider, run *core.Run, p
 			if inv != nil {
 				pipeline.DryReport(run, inv, p.Capabilities())
 			}
-			run.Log.Info("", "dry-run complete — detection + reports only, no repo written")
+			run.Log.Info("", "dry-run complete - detection + reports only, no repo written")
 			return nil
 		}
 		switch n {

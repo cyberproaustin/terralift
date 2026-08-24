@@ -32,20 +32,20 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_app_service_slot_virtual_network_swift_connection | Microsoft.Web/sites/slots/config | providers/Microsoft.Web/sites/{app}/slots/{slot}/config/virtualNetwork | slot variant of above |
 | azurerm_app_service_hybrid_connection | Microsoft.Web/sites/hybridConnectionNamespaces/relays | providers/Microsoft.Web/sites/{app}/hybridConnectionNamespaces/{relayNamespace}/relays/{relayName} | binds app to a Relay hybrid connection, see Relay family |
 
-## Container — Kubernetes (AKS)
+## Container - Kubernetes (AKS)
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
 | azurerm_kubernetes_cluster | Microsoft.ContainerService/managedClusters | providers/Microsoft.ContainerService/managedClusters/{name} | |
 | azurerm_kubernetes_cluster_node_pool | Microsoft.ContainerService/managedClusters/agentPools | providers/Microsoft.ContainerService/managedClusters/{cluster}/agentPools/{pool} | the cluster's default/system node pool is managed inline on azurerm_kubernetes_cluster, not via this resource |
 
-## Container — Instances (ACI)
+## Container - Instances (ACI)
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
 | azurerm_container_group | Microsoft.ContainerInstance/containerGroups | providers/Microsoft.ContainerInstance/containerGroups/{name} | |
 
-## Container — Registry (ACR)
+## Container - Registry (ACR)
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
@@ -55,7 +55,7 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_container_registry_webhook | Microsoft.ContainerRegistry/registries/webhooks | providers/Microsoft.ContainerRegistry/registries/{reg}/webhooks/{name} | sub-resource |
 | azurerm_container_registry_task | Microsoft.ContainerRegistry/registries/tasks | providers/Microsoft.ContainerRegistry/registries/{reg}/tasks/{name} | sub-resource |
 
-## Container — Container Apps
+## Container - Container Apps
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
@@ -66,7 +66,7 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_container_app_environment_storage | Microsoft.App/managedEnvironments/storages | providers/Microsoft.App/managedEnvironments/{env}/storages/{name} | sub-resource |
 | azurerm_container_app_job | Microsoft.App/jobs | providers/Microsoft.App/jobs/{name} | |
 
-## Container — Service Fabric
+## Container - Service Fabric
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
@@ -94,7 +94,7 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_api_management_api_diagnostic | Microsoft.ApiManagement/service/apis/diagnostics | providers/Microsoft.ApiManagement/service/{svc}/apis/{api}/diagnostics/{name} | API-level diagnostic |
 | azurerm_api_management_certificate | Microsoft.ApiManagement/service/certificates | providers/Microsoft.ApiManagement/service/{svc}/certificates/{name} | |
 
-## Integration — Service Bus
+## Integration - Service Bus
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
@@ -107,20 +107,20 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_servicebus_queue_authorization_rule | Microsoft.ServiceBus/namespaces/queues/authorizationRules | providers/Microsoft.ServiceBus/namespaces/{ns}/queues/{q}/authorizationRules/{name} | |
 | azurerm_servicebus_topic_authorization_rule | Microsoft.ServiceBus/namespaces/topics/authorizationRules | providers/Microsoft.ServiceBus/namespaces/{ns}/topics/{t}/authorizationRules/{name} | |
 
-## Integration — Event Grid
+## Integration - Event Grid
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
 | azurerm_eventgrid_topic | Microsoft.EventGrid/topics | providers/Microsoft.EventGrid/topics/{name} | |
 | azurerm_eventgrid_domain | Microsoft.EventGrid/domains | providers/Microsoft.EventGrid/domains/{name} | |
 | azurerm_eventgrid_domain_topic | Microsoft.EventGrid/domains/topics | providers/Microsoft.EventGrid/domains/{domain}/topics/{name} | |
-| azurerm_eventgrid_event_subscription | Microsoft.EventGrid/eventSubscriptions | {scopeResourceID}/providers/Microsoft.EventGrid/eventSubscriptions/{name} | scope can be a subscription, RG, or any resource (topic, VNet, storage account, etc) — ID nests under whatever resource is subscribed, not just a topic |
+| azurerm_eventgrid_event_subscription | Microsoft.EventGrid/eventSubscriptions | {scopeResourceID}/providers/Microsoft.EventGrid/eventSubscriptions/{name} | scope can be a subscription, RG, or any resource (topic, VNet, storage account, etc) - ID nests under whatever resource is subscribed, not just a topic |
 | azurerm_eventgrid_system_topic | Microsoft.EventGrid/systemTopics | providers/Microsoft.EventGrid/systemTopics/{name} | |
 | azurerm_eventgrid_system_topic_event_subscription | Microsoft.EventGrid/systemTopics/eventSubscriptions | providers/Microsoft.EventGrid/systemTopics/{topic}/eventSubscriptions/{name} | separate resource type from generic eventgrid_event_subscription |
 | azurerm_eventgrid_namespace | Microsoft.EventGrid/namespaces | providers/Microsoft.EventGrid/namespaces/{name} | newer MQTT/pull-delivery namespace model |
 | azurerm_eventgrid_namespace_topic | Microsoft.EventGrid/namespaces/topics | providers/Microsoft.EventGrid/namespaces/{ns}/topics/{name} | sub-resource of eventgrid_namespace, unrelated to azurerm_eventgrid_topic |
 
-## Integration — Logic Apps
+## Integration - Logic Apps
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
@@ -139,7 +139,7 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_logic_app_integration_account_session | Microsoft.Logic/integrationAccounts/sessions | providers/Microsoft.Logic/integrationAccounts/{acct}/sessions/{name} | sub-resource |
 | azurerm_api_connection | Microsoft.Web/connections | providers/Microsoft.Web/connections/{name} | managed connector instance commonly referenced by Consumption Logic App workflows |
 
-## Integration — Relay
+## Integration - Relay
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
@@ -148,7 +148,7 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_relay_namespace_authorization_rule | Microsoft.Relay/namespaces/authorizationRules | providers/Microsoft.Relay/namespaces/{ns}/authorizationRules/{name} | |
 | azurerm_relay_hybrid_connection_authorization_rule | Microsoft.Relay/namespaces/hybridConnections/authorizationRules | providers/Microsoft.Relay/namespaces/{ns}/hybridConnections/{hc}/authorizationRules/{name} | |
 
-## Integration — Notification Hubs
+## Integration - Notification Hubs
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
@@ -156,7 +156,7 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_notification_hub | Microsoft.NotificationHubs/namespaces/notificationHubs | providers/Microsoft.NotificationHubs/namespaces/{ns}/notificationHubs/{name} | |
 | azurerm_notification_hub_authorization_rule | Microsoft.NotificationHubs/.../authorizationRules | providers/Microsoft.NotificationHubs/namespaces/{ns}/notificationHubs/{hub}/authorizationRules/{name} | |
 
-## Integration — SignalR
+## Integration - SignalR
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
@@ -164,7 +164,7 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_signalr_service_network_acl | Microsoft.SignalRService/signalR | providers/Microsoft.SignalRService/signalR/{name} | 1:1 config sub-resource; import ID = same as parent SignalR service ID |
 | azurerm_signalr_shared_private_link_resource | Microsoft.SignalRService/signalR/sharedPrivateLinkResources | providers/Microsoft.SignalRService/signalR/{svc}/sharedPrivateLinkResources/{name} | sub-resource |
 
-## Integration — Web PubSub
+## Integration - Web PubSub
 
 | azurerm type | ARM resource type | import ID | notes |
 |---|---|---|---|
@@ -198,7 +198,7 @@ All import IDs are relative to `/subscriptions/{subId}/resourceGroups/{rg}/` unl
 | azurerm_batch_pool | Microsoft.Batch/batchAccounts/pools | providers/Microsoft.Batch/batchAccounts/{acct}/pools/{name} | |
 | azurerm_batch_job | Microsoft.Batch/batchAccounts/pools/jobs | providers/Microsoft.Batch/batchAccounts/{acct}/pools/{pool}/jobs/{name} | |
 | azurerm_batch_application | Microsoft.Batch/batchAccounts/applications | providers/Microsoft.Batch/batchAccounts/{acct}/applications/{name} | package versions are referenced via `default_version`/`allow_updates`, not a separate azurerm_batch_application_package resource (no such resource exists) |
-| azurerm_batch_certificate | Microsoft.Batch/batchAccounts/certificates | providers/Microsoft.Batch/batchAccounts/{acct}/certificates/{name} | deprecated — Azure is retiring Batch Account Certificates; resource will be removed in azurerm v5.0 |
+| azurerm_batch_certificate | Microsoft.Batch/batchAccounts/certificates | providers/Microsoft.Batch/batchAccounts/{acct}/certificates/{name} | deprecated - Azure is retiring Batch Account Certificates; resource will be removed in azurerm v5.0 |
 
 ## Search
 

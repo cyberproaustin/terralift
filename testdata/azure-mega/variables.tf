@@ -48,7 +48,7 @@ locals {
   insecure_sql_admin_login    = "tlmegasqladmin"
 
   # INTENTIONALLY INSECURE: a fake third-party API key literal, embedded
-  # directly in the Function App's app_settings. (Scrubbed placeholder — a realistic
+  # directly in the Function App's app_settings. (Scrubbed placeholder - a realistic
   # sk_live_ literal trips GitHub push protection; flagged by the key name regardless.)
   insecure_third_party_api_key = "PLACEHOLDER_third_party_api_key_do_not_use"
 }

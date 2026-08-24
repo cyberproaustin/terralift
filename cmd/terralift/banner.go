@@ -6,18 +6,18 @@ import (
 	"strings"
 )
 
-// Startup banner: a sun rising over a field that turns from brown to green — the
-// tool's whole job (brownfield infra → greenfield IaC). ANSI 256-color; shown only
+// Startup banner: a sun rising over a field that turns from brown to green - the
+// tool's whole job (brownfield infra -> greenfield IaC). ANSI 256-color; shown only
 // on an interactive terminal (never in pipes/CI) and suppressible with --no-banner.
 const (
 	cReset = "\033[0m"
-	cSun   = "\033[38;5;220m"  // gold — the sun disc
-	cRay   = "\033[38;5;214m"  // orange — sun rays
-	cBrown = "\033[38;5;130m"  // amber/brown — the brownfield
-	cArrow = "\033[38;5;244m"  // grey — the transition
-	cGreen = "\033[38;5;28m"   // green — the greenfield
-	cGrass = "\033[38;5;82m"   // bright green — grass blades
-	cWord  = "\033[1;38;5;82m" // bold bright green — the wordmark
+	cSun   = "\033[38;5;220m"  // gold - the sun disc
+	cRay   = "\033[38;5;214m"  // orange - sun rays
+	cBrown = "\033[38;5;130m"  // amber/brown - the brownfield
+	cArrow = "\033[38;5;244m"  // grey - the transition
+	cGreen = "\033[38;5;28m"   // green - the greenfield
+	cGrass = "\033[38;5;82m"   // bright green - grass blades
+	cWord  = "\033[1;38;5;82m" // bold bright green - the wordmark
 )
 
 func paint(color, s string, on bool) string {

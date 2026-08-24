@@ -11,12 +11,12 @@ import (
 
 // SecretsReview is the FLAGGING backstop for shipped app config (see
 // docs/DESIGN-DECISIONS.md, ADR-001). If a shipped secret isn't being caught,
-// improve this scanner — do NOT switch to blanking config maps in the redactor.
+// improve this scanner - do NOT switch to blanking config maps in the redactor.
 //
 // SecretsReview scans onboarded stack HCL for config values that LOOK like
 // secrets. TerraLift intentionally SHIPS application configuration (app_settings,
-// container/function env vars, connection settings) — that config is the
-// highest-value part of moving to IaC and wiping it would break the apps — so
+// container/function env vars, connection settings) - that config is the
+// highest-value part of moving to IaC and wiping it would break the apps - so
 // rather than blanking it, this flags entries an operator should relocate to a
 // managed secret store (Key Vault / Secrets Manager / Secret Manager) and
 // reference. Unambiguous single secrets (passwords, private keys, *_access_key,
@@ -26,14 +26,14 @@ import (
 // It is aware of the three shapes real secrets hide in: (1) plain `key = "value"`
 // lines, (2) JSON-encoded blobs (e.g. ECS container_definitions, quoted or in a
 // heredoc), and (3) split `name`/`value` block pairs (e.g. GCP Cloud Run
-// `env { name = "DB_PASSWORD"  value = "…" }`).
+// `env { name = "DB_PASSWORD"  value = "..." }`).
 type SecretsReview struct {
 	Findings []SecretFinding
 	Files    int // .tf files scanned
 }
 
 // SecretFinding is one config entry that resembles a secret and should be
-// reviewed. Value is masked — the real value already lives in the shipped .tf, so
+// reviewed. Value is masked - the real value already lives in the shipped .tf, so
 // the report only needs enough to locate it.
 type SecretFinding struct {
 	File     string // repo-relative path
@@ -49,24 +49,24 @@ var (
 	// The pass-segment is boundary-anchored so DB_PASS matches but "compass" does not.
 	secretKeyRe = regexp.MustCompile(`(?i)((^|[_-])pass([_-]|word|phrase|wd|$)|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|conn(ection)?[_-]?str|sas[_-]?(token|url|key)|client[_-]?secret|encrypt(ion)?[_-]?key|instrumentationkey|accountkey)`)
 	// secretValueRe: values that are secret regardless of the key name. Includes
-	// URI-embedded credentials (scheme://user:password@host — e.g. a DATABASE_URL
+	// URI-embedded credentials (scheme://user:password@host - e.g. a DATABASE_URL
 	// postgres/mysql/redis connection string), which are the most common way a real
 	// password hides inside an otherwise innocuous-looking config value.
 	// The URI-credential form uses [^:@/\s]* (not +) for the username so the common
 	// password-only shape (redis://:pass@host, amqps://:pw@broker) is still caught.
 	secretValueRe = regexp.MustCompile(`(?i)(accountkey=|sharedaccesskey=|;\s*password=|;\s*pwd=|-----BEGIN |AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|://[^:@/\s]*:[^@/\s]+@)`)
-	// high-entropy: a long unbroken base64/hex-ish blob (keys, tokens). No "/" — that
+	// high-entropy: a long unbroken base64/hex-ish blob (keys, tokens). No "/" - that
 	// excludes resource paths (projects/.../..., self-links) which are long but not secret.
 	entropyRe    = regexp.MustCompile(`^[A-Za-z0-9+=_-]{40,}$`)
 	tfResourceRe = regexp.MustCompile(`^resource\s+"([^"]+)"\s+"([^"]+)"`)
 	kvLineRe     = regexp.MustCompile(`^\s*"?([A-Za-z0-9_.\-/]+)"?\s*=\s*(.+?)\s*$`)
 	heredocRe    = regexp.MustCompile(`<<-?(\w+)`)
-	// A value that is a reference / expression, not a literal — never a secret by
+	// A value that is a reference / expression, not a literal - never a secret by
 	// key-name/entropy (but secretValueRe still runs first, so a secret embedded in
 	// a jsonencode(...) argument is not missed).
 	refValueRe = regexp.MustCompile(`^(var\.|local\.|module\.|data\.|jsonencode\(|\$\{|azurerm_|google_|aws_|azuread_)`)
 	// nonSecretKeyRe matches attribute names that carry a resource IDENTIFIER/NAME,
-	// not a secret value — e.g. secret_id names a Secret Manager secret, key_name
+	// not a secret value - e.g. secret_id names a Secret Manager secret, key_name
 	// names a KMS key. A literal secret in such a field is still caught first by
 	// secretValueRe; this only suppresses the key-name heuristic's false positives.
 	nonSecretKeyRe = regexp.MustCompile(`(?i)^(secret_id|secret_name|key_name|kms_key_name|key_ring|crypto_key_id|key_id)$`)
@@ -97,7 +97,7 @@ func ScanSecrets(root string) SecretsReview {
 
 func scanFile(rep *SecretsReview, rel, src string) {
 	resource := ""
-	pendingName := "" // most recent `name = "…"` for split name/value pairs
+	pendingName := "" // most recent `name = "..."` for split name/value pairs
 	lines := strings.Split(src, "\n")
 	add := func(line int, key, reason, val string) {
 		rep.Findings = append(rep.Findings, SecretFinding{
@@ -127,9 +127,9 @@ func scanFile(rep *SecretsReview, rel, src string) {
 			continue
 		}
 		key, rawVal := m[1], strings.TrimSpace(m[2])
-		// Strip a trailing "# …" comment (generate-config-out / TerraLift add them,
-		// e.g. `value = null # sensitive`) — quote-aware, so a "#" inside a real
-		// string value is preserved. This stops `= null # …` redacted attributes from
+		// Strip a trailing "# ..." comment (generate-config-out / TerraLift add them,
+		// e.g. `value = null # sensitive`) - quote-aware, so a "#" inside a real
+		// string value is preserved. This stops `= null # ...` redacted attributes from
 		// being flagged as if they held a literal secret.
 		if code, _ := splitComment(rawVal); strings.TrimSpace(code) != "" {
 			rawVal = strings.TrimSpace(code)
@@ -167,7 +167,7 @@ func scanFile(rep *SecretsReview, rel, src string) {
 			val = uq
 		}
 
-		// (2b) One-line JSON blob value (e.g. container_definitions = "[…]").
+		// (2b) One-line JSON blob value (e.g. container_definitions = "[...]").
 		if looksJSON(val) {
 			for _, h := range scanJSON(val) {
 				add(i, h.key, h.reason, h.val)
@@ -177,7 +177,7 @@ func scanFile(rep *SecretsReview, rel, src string) {
 		}
 
 		// (3) Split name/value pair: remember a name, then judge the paired value
-		// using that name (so `value = "…"` under `name = "DB_PASSWORD"` is flagged).
+		// using that name (so `value = "..."` under `name = "DB_PASSWORD"` is flagged).
 		if key == "name" {
 			pendingName = val
 			continue
@@ -202,7 +202,7 @@ const (
 )
 
 // secretReason returns why (key, val) looks like a secret, or "" if it doesn't.
-// The value-pattern check runs FIRST — before the reference/jsonencode skip — so a
+// The value-pattern check runs FIRST - before the reference/jsonencode skip - so a
 // literal secret embedded in a jsonencode(...) argument is still caught.
 func secretReason(key, val string) string {
 	if val == "" || val == "null" {
@@ -253,7 +253,7 @@ func looksJSON(s string) bool {
 type jsonHit struct{ key, val, reason string }
 
 // scanJSON parses a JSON blob and flags string values that look like secrets,
-// understanding the {"name":…,"value":…} env-pair shape (ECS container_definitions).
+// understanding the {"name":...,"value":...} env-pair shape (ECS container_definitions).
 func scanJSON(raw string) []jsonHit {
 	var v any
 	if json.Unmarshal([]byte(raw), &v) != nil {
@@ -301,5 +301,5 @@ func mask(v string) string {
 	if len(v) <= 8 {
 		return "********"
 	}
-	return v[:6] + "…(" + strconv.Itoa(len(v)) + " chars)"
+	return v[:6] + "...(" + strconv.Itoa(len(v)) + " chars)"
 }

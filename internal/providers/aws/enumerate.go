@@ -85,7 +85,7 @@ func enumerate(ctx context.Context, run *core.Run) (*model.Inventory, error) {
 }
 
 // markCaller flags the IAM identity TerraLift is authenticating AS (the onboarding
-// principal), so the export excludes it — it is not part of any onboarded workload
+// principal), so the export excludes it - it is not part of any onboarded workload
 // and, being a pre-existing account resource, can't be recreated on a rebuild
 // (CreateUser -> EntityAlreadyExists). Analogous to GCP excluding the operating project.
 func markCaller(ctx context.Context, run *core.Run, inv *model.Inventory) {
@@ -174,7 +174,7 @@ func reToResource(r reResource) *model.Resource {
 	tf := awsTypeToTFType(r.ResourceType)
 	// Load balancers: Resource Explorer's coarse resourceType cannot reliably
 	// distinguish a Classic ELB from a modern ALB/NLB/GWLB, but the ARN's resource
-	// path always can (loadbalancer/app|net|gwy/… vs loadbalancer/<name>). Resolve
+	// path always can (loadbalancer/app|net|gwy/... vs loadbalancer/<name>). Resolve
 	// from the ARN so neither Classic nor v2 load balancers silently fall into a gap.
 	if strings.HasPrefix(strings.ToLower(r.ResourceType), "elasticloadbalancing:loadbalancer") {
 		tf = lbTypeFromARN(r.ARN)
@@ -213,7 +213,7 @@ func lbTypeFromARN(arn string) string {
 			return "aws_lb"
 		}
 	}
-	return "aws_elb" // loadbalancer/<name> — Classic ELB
+	return "aws_elb" // loadbalancer/<name> - Classic ELB
 }
 
 // containerSet lowercases a region/container filter into a lookup set, or nil

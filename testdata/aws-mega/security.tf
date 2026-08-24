@@ -1,6 +1,6 @@
 # KMS CMK, plus the secrets-handling key comparison: a Secrets Manager
-# secret + an SSM SecureString param (SECURE — TerraLift ships a reference)
-# vs. an SSM String param holding a secret-looking value (INSECURE — TerraLift
+# secret + an SSM SecureString param (SECURE - TerraLift ships a reference)
+# vs. an SSM String param holding a secret-looking value (INSECURE - TerraLift
 # flags it). See MANIFEST.md for the complete map.
 
 resource "aws_kms_key" "main" {

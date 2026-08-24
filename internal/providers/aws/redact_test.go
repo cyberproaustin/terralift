@@ -46,7 +46,7 @@ resource "aws_db_instance" "db" {
 			t.Errorf("secret leaked: %q\n%s", secret, got)
 		}
 	}
-	// App CONFIG (Lambda env) SHIPS — it is the whole point of onboarding to IaC and
+	// App CONFIG (Lambda env) SHIPS - it is the whole point of onboarding to IaC and
 	// is flagged in reports/secrets-review.md instead of being wiped.
 	if !strings.Contains(got, "LAMBDA-SECRET-do-not-capture") {
 		t.Errorf("lambda env var was wrongly wiped (config must ship):\n%s", got)

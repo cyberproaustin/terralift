@@ -68,7 +68,7 @@ resource "google_compute_instance_template" "web" {
   }
 
   # Debian 12 ships python3 out of the box, so this serves HTTP without any
-  # internet egress — no Cloud NAT required for the LB backend to come healthy.
+  # internet egress - no Cloud NAT required for the LB backend to come healthy.
   metadata_startup_script = <<-EOT
     #! /bin/bash
     mkdir -p /var/www

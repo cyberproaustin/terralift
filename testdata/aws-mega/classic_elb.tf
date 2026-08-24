@@ -1,4 +1,4 @@
-# Classic ELB (aws_elb) — deliberately included so the LIVE test exercises
+# Classic ELB (aws_elb) - deliberately included so the LIVE test exercises
 # TerraLift's Classic-vs-v2 load-balancer classification: a Classic ELB's ARN is
 # elasticloadbalancing:...:loadbalancer/<name> (no app/net/gwy segment) and must
 # resolve to aws_elb, whereas the ALB/NLB in network.tf carry loadbalancer/app|net

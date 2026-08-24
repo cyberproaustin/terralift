@@ -28,7 +28,7 @@ type Scope struct {
 	ID   string    `json:"id"`
 }
 
-// Inventory is the SOURCE OF TRUTH FOR REALITY — built by a provider's Enumerate,
+// Inventory is the SOURCE OF TRUTH FOR REALITY - built by a provider's Enumerate,
 // consumed unchanged by the shared reconcile/correctness/package phases.
 type Inventory struct {
 	Cloud       string                `json:"cloud"`
@@ -89,7 +89,7 @@ type IAMBinding struct {
 	PrincipalID   string `json:"principalId"`
 	PrincipalType string `json:"principalType"`    // User | Group | ServiceAccount/ServicePrincipal
 	Role          string `json:"role"`             // human-readable role name when resolvable, else the raw id/guid
-	RoleID        string `json:"roleId,omitempty"` // canonical role-definition id (Azure: full roleDefinitions/<guid> path) — authoring fallback
+	RoleID        string `json:"roleId,omitempty"` // canonical role-definition id (Azure: full roleDefinitions/<guid> path) - authoring fallback
 	Scope         string `json:"scope"`            // the resource/hierarchy node the grant is attached to
 	Privileged    bool   `json:"privileged"`
 	Inherited     bool   `json:"inherited"`

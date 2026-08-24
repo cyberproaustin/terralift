@@ -85,8 +85,8 @@ type ContainerExport struct {
 	MappedIDs   []string          // exported (import blocks written)
 	ExcludedIDs []string          // intentionally skipped: managed/default/sub-resource/noise
 	GapIDs      []string          // genuinely unsupported types (no TF mapping)
-	AddressByID map[string]string // canonical resource id -> FULL tf reference expression (…​.id/.self_link/.email); consumed verbatim by reconcile.Rewire
-	ConfigFiles []string          // generated HCL file names safe to rewire (e.g. generated.tf, main.tf) — NOT import.tf
+	AddressByID map[string]string // canonical resource id -> FULL tf reference expression (....id/.self_link/.email); consumed verbatim by reconcile.Rewire
+	ConfigFiles []string          // generated HCL file names safe to rewire (e.g. generated.tf, main.tf) - NOT import.tf
 	Redactions  []hcl.Redaction   // secret values scrubbed from this container (for the operator-facing report)
 }
 
@@ -102,8 +102,8 @@ type ProviderTemplates struct {
 	MigrationAttrs map[string]string
 	// MigrationContainerRefAttr/Type rewrite a container-scoping attribute in clone
 	// mode to reference the container resource in the same stack rather than a bare
-	// variable — e.g. Azure resource_group_name -> azurerm_resource_group.<label>.name
-	// — so name_prefix/suffix reaches every resource consistently. Empty to disable.
+	// variable - e.g. Azure resource_group_name -> azurerm_resource_group.<label>.name
+	// - so name_prefix/suffix reaches every resource consistently. Empty to disable.
 	MigrationContainerRefAttr string
 	MigrationContainerRefType string
 }

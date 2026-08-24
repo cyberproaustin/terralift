@@ -3,7 +3,7 @@ package hcl
 import "regexp"
 
 // resourceBlockHeaderRe matches a `resource "type" "name" {` opener (trailing
-// brace required — the walker needs the block to start on this line).
+// brace required - the walker needs the block to start on this line).
 var resourceBlockHeaderRe = regexp.MustCompile(`^resource\s+"([^"]+)"\s+"([^"]+)"\s*\{`)
 
 // BlockEditor transforms one `resource` block (block[0] is the header line,

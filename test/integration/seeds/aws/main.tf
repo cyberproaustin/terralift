@@ -1,5 +1,5 @@
 # Integration-test seed: a small, cheap, self-contained set of AWS resources that
-# exercises the pipeline's hot paths — networking cross-references (VPC/subnet/SG),
+# exercises the pipeline's hot paths - networking cross-references (VPC/subnet/SG),
 # IAM roles, and two resources whose role lives in a different stack (Step Functions
 # and CodeBuild), which drives the cross-stack aws_iam_role data-source path.
 #

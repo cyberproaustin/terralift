@@ -1,11 +1,11 @@
-# TerraLift GCP test SEED — throwaway control-plane resources for exercising the
+# TerraLift GCP test SEED - throwaway control-plane resources for exercising the
 # enumerator, the per-type import-ID table, the IAM/exposure enrichers, and the
 # born-correct round-trip. Apply into the disposable terralift-lab project, then
 # `terraform destroy` when done. Everything is force-destroyable.
 #
 # Deliberate signals: a PUBLIC bucket (allUsers) and a 0.0.0.0/0 firewall rule
 # (exposure), an IAM binding (hygiene), and a Secret Manager secret WITH a value
-# (control-plane only — TerraLift must capture the secret resource but NOT its value).
+# (control-plane only - TerraLift must capture the secret resource but NOT its value).
 
 terraform {
   required_version = ">= 1.5"

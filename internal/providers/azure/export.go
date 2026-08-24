@@ -24,7 +24,7 @@ import (
 )
 
 // azureSecretAttrs are attribute names that are UNAMBIGUOUSLY a single leaked
-// secret value and are computed/optional — safe to drop entirely (their live
+// secret value and are computed/optional - safe to drop entirely (their live
 // value stays unmanaged rather than being overwritten). App configuration
 // (app_settings, connection_string blocks, env vars) is NOT here: it ships and is
 // flagged in reports/secrets-review.md instead.
@@ -63,7 +63,7 @@ func redactGeneratedHCL(dir string) []hcl.Redaction {
 }
 
 // goMapAttrRe matches an HCL attribute whose value is Go's default map
-// stringification, which aztfexport leaks verbatim — e.g. an on-prem data-gateway
+// stringification, which aztfexport leaks verbatim - e.g. an on-prem data-gateway
 // reference: `gateway = "map[id:/subscriptions/... name:gw type:Microsoft.Web/connectionGateways]"`.
 // That is a broken literal string, not the JSON object the Azure API expects.
 var goMapAttrRe = regexp.MustCompile(`^(\s*)([A-Za-z0-9_]+)(\s*=\s*)"map\[(.*)\]"\s*$`)
@@ -73,7 +73,7 @@ var goMapAttrRe = regexp.MustCompile(`^(\s*)([A-Za-z0-9_]+)(\s*=\s*)"map\[(.*)\]
 var goMapPairSep = regexp.MustCompile(`\s+([A-Za-z0-9_]+:)`)
 
 // fixAztfexportGoMaps rewrites every `attr = "map[k:v ...]"` line in the generated
-// main.tf to `attr = jsonencode({ k = "v", ... })` — the JSON-object form Azure
+// main.tf to `attr = jsonencode({ k = "v", ... })` - the JSON-object form Azure
 // actually expects (on-prem data-gateway connections are the common case; the literal
 // string fails import even in-place). Returns the count fixed. Best-effort: if a token
 // can't be split into key:value (Go's %v is lossy when a value contains " word:"), the
@@ -163,7 +163,7 @@ func curateAztfexportSchema(dir string) int {
 	for _, line := range lines {
 		if m := schemaAttrRe.FindStringSubmatch(line); m != nil {
 			attr, val := m[2], m[4]
-			// Drop `xxx_default_action = ""` — invalid enum; provider default applies.
+			// Drop `xxx_default_action = ""` - invalid enum; provider default applies.
 			if val == "" && emptyEnumAttrs[attr] {
 				fixed++
 				continue
@@ -187,7 +187,7 @@ func curateAztfexportSchema(dir string) int {
 var resourceHdrRe = regexp.MustCompile(`^resource\s+"([^"]+)"\s+"[^"]+"`)
 
 // ensureMssqlAdminPlaceholder injects a blank administrator_login_password into every
-// azurerm_mssql_server that has an administrator_login but no password — the password
+// azurerm_mssql_server that has an administrator_login but no password - the password
 // is a secret aztfexport cannot retrieve, so the resource otherwise ships missing a
 // REQUIRED argument and fails `terraform validate`. The placeholder makes it valid and
 // is recorded as a redaction so reports/redactions.md tells the operator to supply the
@@ -231,7 +231,7 @@ func ensureMssqlAdminPlaceholder(dir string) []hcl.Redaction {
 		depth += hcl.BraceDelta(line)
 		if inServer && depth <= startDepth {
 			if loginLine >= 0 && !sawPassword {
-				inserts = append(inserts, insert{at: loginLine, text: loginIndent + `administrator_login_password = "" # TerraLift: required but not retrievable — supply before apply (see reports/redactions.md)`})
+				inserts = append(inserts, insert{at: loginLine, text: loginIndent + `administrator_login_password = "" # TerraLift: required but not retrievable - supply before apply (see reports/redactions.md)`})
 				reds = append(reds, hcl.Redaction{Resource: "azurerm_mssql_server", Attr: "administrator_login_password", Action: "placeholder"})
 			}
 			inServer = false
@@ -264,7 +264,7 @@ type mappingEntry struct {
 //     Resource Graph floor doesn't project),
 //  2. classify each entry: exclude data-plane secret material / storage content
 //     (control-plane-only mandate), keep the rest,
-//  3. rewrite resource_name to a born-correct, de-collided label — WE control the
+//  3. rewrite resource_name to a born-correct, de-collided label - WE control the
 //     address before any state exists,
 //  4. `aztfexport map -k` imports/authors HCL from the rewritten mapping,
 //     continuing past resources the caller can't read (brownfield degradation),
@@ -283,10 +283,10 @@ func export(ctx context.Context, run *core.Run, inv *model.Inventory) (*provider
 	errs := make([]error, len(rgs))
 	doRG := func(i int) { results[i], errs[i] = exportRG(ctx, run, inv, rgs[i]) }
 
-	// Export groups with a bounded worker pool (default: serial — see exportParallelism).
+	// Export groups with a bounded worker pool (default: serial - see exportParallelism).
 	// There is deliberately NO shared provider plugin cache: aztfexport runs terraform
 	// init in ~parallelism worker dirs concurrently, and a shared TF_PLUGIN_CACHE_DIR is
-	// not concurrency-safe — on Windows the racing installs truncate the provider binary,
+	// not concurrency-safe - on Windows the racing installs truncate the provider binary,
 	// which then crashes every import. Each aztfexport invocation manages its own provider
 	// (proven correct by running aztfexport standalone); exportRG is parallel-safe because
 	// each writes only its own dir.
@@ -342,9 +342,9 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 	san := naming.Sanitize(rg)
 	dir := filepath.Join(run.Paths.Export, san)
 	// Absolutize before handing to aztfexport: we set the child's working dir to `dir` AND pass it
-	// as `-o dir`. If `dir` is relative (the default artifact root is `artifacts/…`), aztfexport
+	// as `-o dir`. If `dir` is relative (the default artifact root is `artifacts/...`), aztfexport
 	// re-roots the relative `-o` against its own cwd (== dir) and writes the mapping to a NESTED
-	// dir/dir/… path, which we then can't read back ("cannot find the file"). An absolute path is
+	// dir/dir/... path, which we then can't read back ("cannot find the file"). An absolute path is
 	// resolved the same regardless of cwd.
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
@@ -355,7 +355,7 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 	mapPath := filepath.Join(dir, "aztfexportResourceMapping.json")
 
 	// 1. generate the mapping (read-only against Azure). This also installs the
-	// azurerm provider into dir/.terraform, which the `map` step below reuses —
+	// azurerm provider into dir/.terraform, which the `map` step below reuses -
 	// so provider download happens once per group.
 	if out, err := runAztfexport(ctx, dir, "rg", "-g", "-n", "--plain-ui", "-o", dir, rg); err != nil {
 		if strings.Contains(out, "no resource found") {
@@ -430,7 +430,7 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 		run.Log.Verbose("Export", "%s", hcl.Tail(mapOut, 20))
 	}
 
-	// 4b. scrub leaked single secrets from main.tf (app config is left intact — it
+	// 4b. scrub leaked single secrets from main.tf (app config is left intact - it
 	// ships and is flagged in the secrets review instead).
 	redactions := redactGeneratedHCL(dir)
 	if len(redactions) > 0 {
@@ -460,14 +460,14 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 	// The addresses actually authored in the generated HCL. Computed here (before the
 	// import blocks) so import.tf can be intersected against it: aztfexport runs with
 	// -k (tolerate partial failures), so a resource could land in state but not in the
-	// HCL — an import block for it would fail plan with "import target does not exist".
+	// HCL - an import block for it would fail plan with "import target does not exist".
 	generated := hcl.ScanAddrsDir(dir)
 
 	// 4c. born-correct import blocks from aztfexport's state. aztfexport adopts by
 	// importing into a state file, which TerraLift never ships (it holds data-plane
 	// secrets), so without this the shipped repo would CREATE rather than adopt. The
 	// import blocks make `terraform plan` on the repo a clean adoption, matching the
-	// AWS/GCP model. IDs stay literal — import.tf is excluded from reference rewiring.
+	// AWS/GCP model. IDs stay literal - import.tf is excluded from reference rewiring.
 	if n, err := writeImportBlocksFromState(dir, generated); err != nil {
 		run.Log.Warn("Export", "%s: import-block generation failed: %v", rg, err)
 	} else if n > 0 {
@@ -481,7 +481,7 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 	var mapped, gaps []string
 	// addrByID (bare "azurerm_x.y") is for RBAC scope resolution, which appends its own
 	// ".id". refByID (full reference expression) is for cross-reference rewiring, whose
-	// contract is the complete expression — Azure cross-refs are all resource ids -> .id.
+	// contract is the complete expression - Azure cross-refs are all resource ids -> .id.
 	addrByID := make(map[string]string, len(kept)*2)
 	refByID := make(map[string]string, len(kept)*2)
 	for i, k := range kept {
@@ -504,15 +504,15 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 	run.Log.Info("Export", "%s: %d mapped, %d excluded, %d gap -> %s", rg, len(mapped), len(excluded), len(gaps), dir)
 
 	// When a group has gaps, persist aztfexport's full `map` output so the operator can
-	// see EXACTLY why each resource was dropped — a permission 403, an import the azurerm
-	// provider could not perform, or a transient ARM throttle — instead of guessing from
+	// see EXACTLY why each resource was dropped - a permission 403, an import the azurerm
+	// provider could not perform, or a transient ARM throttle - instead of guessing from
 	// the coverage report. It stays in the per-group export dir (never shipped: the
 	// packager only copies .tf/.zip, and this can echo resource detail), alongside the
 	// terraform state aztfexport already writes there. 0600 for the same reason.
 	if len(gaps) > 0 && strings.TrimSpace(mapOut) != "" {
 		logPath := filepath.Join(dir, "aztfexport-map.log")
 		if err := os.WriteFile(logPath, []byte(mapOut), 0o600); err == nil {
-			run.Log.Info("Export", "%s: %d gap(s) — aztfexport's per-resource reason is in %s", rg, len(gaps), logPath)
+			run.Log.Info("Export", "%s: %d gap(s) - aztfexport's per-resource reason is in %s", rg, len(gaps), logPath)
 		}
 	}
 
@@ -542,14 +542,14 @@ func exportRG(ctx context.Context, run *core.Run, inv *model.Inventory, rg strin
 // writeImportBlocksFromState reads the aztfexport-produced terraform.tfstate and
 // emits one born-correct import block per managed resource instance into import.tf,
 // so the shipped repo adopts on `terraform plan` (aztfexport's state is never shipped).
-// Only addresses present in `generated` (the authored HCL) get a block — a state
+// Only addresses present in `generated` (the authored HCL) get a block - a state
 // address with no resource block would fail plan with "import target does not exist"
 // (possible under aztfexport's -k partial-failure mode). Returns the count written.
 // import.tf is excluded from rewiring, so its ids stay literal.
 func writeImportBlocksFromState(dir string, generated map[string]bool) (int, error) {
 	data, err := os.ReadFile(filepath.Join(dir, "terraform.tfstate"))
 	if err != nil {
-		return 0, nil // no state (e.g. aztfexport produced nothing) — not an error
+		return 0, nil // no state (e.g. aztfexport produced nothing) - not an error
 	}
 	var st struct {
 		Resources []struct {
@@ -566,7 +566,7 @@ func writeImportBlocksFromState(dir string, generated map[string]bool) (int, err
 		return 0, err
 	}
 	var b strings.Builder
-	b.WriteString("# Generated by TerraLift — born-correct import blocks (from aztfexport state).\n")
+	b.WriteString("# Generated by TerraLift - born-correct import blocks (from aztfexport state).\n")
 	b.WriteString("# `terraform plan` adopts these existing resources; delete import.tf once adopted.\n\n")
 	n := 0
 	for _, r := range st.Resources {
@@ -580,7 +580,7 @@ func writeImportBlocksFromState(dir string, generated map[string]bool) (int, err
 			}
 			addr := r.Type + "." + r.Name
 			if generated != nil && !generated[addr] {
-				continue // no resource block authored for this address — don't orphan an import
+				continue // no resource block authored for this address - don't orphan an import
 			}
 			to := addr
 			if inst.IndexKey != nil {
@@ -643,13 +643,13 @@ func excludedReason(tfType, resourceID string) string {
 	case "azurerm_app_service_certificate":
 		// The cert material (pfx_blob / key_vault_secret_id) is data-plane and not
 		// retrievable via the control-plane export, so aztfexport ships the resource with
-		// neither — a block that fails `terraform validate` ("Invalid combination of
+		// neither - a block that fails `terraform validate` ("Invalid combination of
 		// arguments"). Exclude it rather than ship a resource that cannot apply; a user
 		// who wants it managed supplies the pfx/KV reference by hand.
 		return "data-plane: app service certificate material not retrievable"
 	case "azurerm_mssql_server_vulnerability_assessment":
 		// Requires storage_container_path, which the export can't supply (it comes back
-		// empty and fails validation). Largely legacy in current Azure — exclude rather
+		// empty and fails validation). Largely legacy in current Azure - exclude rather
 		// than ship a broken required-field resource.
 		return "legacy/unsatisfiable: empty required storage_container_path"
 	case "azurerm_role_assignment", "azurerm_role_definition":
@@ -658,7 +658,7 @@ func excludedReason(tfType, resourceID string) string {
 		// ARM id at two addresses and fail plan. Keep iam.go the single source of truth.
 		return "RBAC (authored in roleassignments.tf)"
 	case // Azure-provisioned built-in child resources aztfexport over-discovers
-		// (hundreds ship with the parent) — never user onboarding targets.
+		// (hundreds ship with the parent) - never user onboarding targets.
 		"azurerm_automation_module",
 		"azurerm_automation_powershell72_module",
 		"azurerm_automation_connection_type",
@@ -678,7 +678,7 @@ func excludedReason(tfType, resourceID string) string {
 //
 // subscription_id is mode-dependent and this is a correctness point, not cosmetic:
 // the azurerm provider only falls back to ARM_SUBSCRIPTION_ID when the argument is
-// ABSENT from config — an explicit literal always wins, silently. So in migration
+// ABSENT from config - an explicit literal always wins, silently. So in migration
 // (clone) mode, where the entire goal is retargeting to a different subscription, we
 // OMIT subscription_id and let it come from the environment. In adopt mode we pin it
 // to the source subscription being adopted in place.
@@ -692,7 +692,7 @@ func writeProviderTF(dir, subscriptionID string, migration bool) {
   features {}
 
   # Migration (clone) mode: the TARGET subscription is supplied by the environment
-  # (ARM_SUBSCRIPTION_ID) — it is intentionally NOT hardcoded, since an explicit
+  # (ARM_SUBSCRIPTION_ID) - it is intentionally NOT hardcoded, since an explicit
   # value would always win and defeat retargeting. Auth flows from ARM_USE_OIDC +
   # Workload Identity Federation in CI, or the az CLI locally.
   resource_provider_registrations = "none"
@@ -726,7 +726,7 @@ var genericLeaf = map[string]bool{
 }
 
 // containerQualify prefixes a generic/non-distinctive born label with the sanitized
-// container (resource group) name so it is unique across containers — a merge of two
+// container (resource group) name so it is unique across containers - a merge of two
 // container stacks no longer hard-collides on `<type>.default`. Distinctive names
 // (a storage account's own name, a web app's name) are left untouched. See MigrationRule
 // / the one-stack-per-container model: this makes an optional cross-container merge safe.
@@ -789,10 +789,10 @@ func runAztfexport(ctx context.Context, dir string, args ...string) (string, err
 // aztfexportEnv builds the child environment for aztfexport. It STRIPS
 // TF_PLUGIN_CACHE_DIR unconditionally: aztfexport runs `terraform init` in
 // ~parallelism worker directories concurrently, and a shared plugin cache is not
-// concurrency-safe — on Windows the racing installs truncate the provider binary,
+// concurrency-safe - on Windows the racing installs truncate the provider binary,
 // which then crashes every import ("%1 is not a valid Win32 application", plugin
 // handshake failures, provider segfaults). Letting each aztfexport invocation manage
-// its own provider is slower (it re-downloads) but correct — this is exactly how
+// its own provider is slower (it re-downloads) but correct - this is exactly how
 // aztfexport behaves when run standalone, which we verified works.
 func aztfexportEnv() []string {
 	return withoutEnv(os.Environ(), "TF_PLUGIN_CACHE_DIR")

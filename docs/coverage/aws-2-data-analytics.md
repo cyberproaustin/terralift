@@ -43,7 +43,7 @@
 | aws_neptune_parameter_group | rds:pg | `name` | shares `rds:pg` |
 | aws_neptune_cluster_parameter_group | rds:cluster-pg | `name` | shares `rds:cluster-pg` |
 | aws_neptune_event_subscription | rds:es | `name` | shares `rds:es` |
-| aws_neptune_global_cluster | ? | `global-cluster-id` | UNSURE: `neptune:globalcluster` absent from AWS's `rds:global-cluster` ARN-sharing exception table (only docdb+rds listed) — RE coverage unconfirmed; same `source_db_cluster_identifier` caveat as rds_global_cluster |
+| aws_neptune_global_cluster | ? | `global-cluster-id` | UNSURE: `neptune:globalcluster` absent from AWS's `rds:global-cluster` ARN-sharing exception table (only docdb+rds listed) - RE coverage unconfirmed; same `source_db_cluster_identifier` caveat as rds_global_cluster |
 | aws_docdb_cluster | rds:cluster | `cluster-id` | shares `rds:cluster`; `master_password` not imported into state |
 | aws_docdb_cluster_instance | rds:db | `instance-id` | sub-resource; shares `rds:db` |
 | aws_timestreamwrite_database | ? | `database_name` | not RE-enumerable (no Timestream type in RE) |

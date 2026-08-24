@@ -15,7 +15,7 @@ import (
 // checkDependencies verifies the external tool chain the GCP phases need (gcloud
 // for Cloud Asset Inventory enumeration, terraform for the born-correct export +
 // plan round-trip) and that gcloud is authenticated. Missing tools are reported,
-// not fatal — the caller decides.
+// not fatal - the caller decides.
 func checkDependencies(ctx context.Context, run *core.Run) (*provider.DependencyReport, error) {
 	rep := &provider.DependencyReport{OK: true, Tools: map[string]string{}}
 

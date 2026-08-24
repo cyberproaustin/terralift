@@ -47,7 +47,7 @@ var awsTypeToTFExtra = map[string]string{
 	"datapipeline:pipeline":                     "aws_datapipeline_pipeline",
 	"detective:graph":                           "aws_detective_graph",
 	// dynamodb:table is in the core map (aws_dynamodb_table); the dead aws_dynamodb_global_table
-	// shadow here was wrong (a plain table is not a global table) — removed.
+	// shadow here was wrong (a plain table is not a global table) - removed.
 	"ec2:capacity-reservation":         "aws_ec2_capacity_reservation",
 	"ec2:customer-gateway":             "aws_customer_gateway",
 	"ec2:dedicated-host":               "aws_ec2_host",
@@ -96,7 +96,7 @@ var awsTypeToTFExtra = map[string]string{
 	"elasticache:user":                 "aws_elasticache_user",
 	"elasticfilesystem:access-point":   "aws_efs_access_point",
 	"elasticfilesystem:file-system":    "aws_efs_file_system",
-	// elasticloadbalancing:* live in the core map (types.go) — the loadbalancer
+	// elasticloadbalancing:* live in the core map (types.go) - the loadbalancer
 	// entry here previously shadow-conflicted (aws_elb vs the core aws_lb) and was
 	// dead; removed to avoid a landmine if map priority ever changes.
 	"elasticmapreduce:cluster":          "aws_emr_cluster",
@@ -125,7 +125,7 @@ var awsTypeToTFExtra = map[string]string{
 	"iam:oidc-provider":                 "aws_iam_openid_connect_provider",
 	"iam:policy":                        "aws_iam_policy",
 	// iam:role is in the core map (aws_iam_role); the dead aws_iam_service_linked_role
-	// shadow here was wrong (a role is not a service-linked role) — removed.
+	// shadow here was wrong (a role is not a service-linked role) - removed.
 	"iam:saml-provider":                         "aws_iam_saml_provider",
 	"iam:user":                                  "aws_iam_user",
 	"inspector2:filter":                         "aws_inspector2_filter",

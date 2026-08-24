@@ -1,4 +1,4 @@
-# TerraLift AWS stress seed — WAVE 1. Broad coverage of FREE / near-free AWS
+# TerraLift AWS stress seed - WAVE 1. Broad coverage of FREE / near-free AWS
 # resource types (definition-only: no running compute, no data flow). Applied,
 # exercised by TerraLift, round-tripped, then destroyed. Nothing here incurs
 # meaningful cost for a short-lived test (KMS/Secrets/Route53 are pennies/month
@@ -23,7 +23,7 @@ locals {
 }
 
 ############################################
-# Networking (VPC + friends) — free
+# Networking (VPC + friends) - free
 ############################################
 resource "aws_vpc" "main" {
   cidr_block           = "10.50.0.0/16"
@@ -142,7 +142,7 @@ resource "aws_flow_log" "vpc" {
 }
 
 ############################################
-# IAM — free
+# IAM - free
 ############################################
 data "aws_iam_policy_document" "ec2_assume" {
   statement {
@@ -203,7 +203,7 @@ resource "aws_iam_role" "flow" {
 }
 
 ############################################
-# S3 — free (empty buckets)
+# S3 - free (empty buckets)
 ############################################
 resource "aws_s3_bucket" "data" {
   bucket        = "tl-stress-${local.acct}-data"
@@ -247,7 +247,7 @@ resource "aws_s3_bucket_ownership_controls" "data" {
 }
 
 ############################################
-# Serverless / compute-definition — free (no invocations)
+# Serverless / compute-definition - free (no invocations)
 ############################################
 data "archive_file" "lambda" {
   type                    = "zip"
@@ -263,7 +263,7 @@ resource "aws_lambda_function" "fn" {
   handler          = "index.handler"
   filename         = data.archive_file.lambda.output_path
   source_code_hash = data.archive_file.lambda.output_base64sha256
-  # env vars commonly hold secrets — exercises the Lambda-env redaction path
+  # env vars commonly hold secrets - exercises the Lambda-env redaction path
   environment {
     variables = {
       LOG_LEVEL   = "info"
@@ -281,7 +281,7 @@ resource "aws_lambda_alias" "fn" {
 }
 
 ############################################
-# Data / messaging — free
+# Data / messaging - free
 ############################################
 resource "aws_dynamodb_table" "state" {
   name         = "tl-stress-state"
@@ -339,7 +339,7 @@ resource "aws_sns_topic_subscription" "to_sqs" {
 }
 
 ############################################
-# Observability — free / cheap
+# Observability - free / cheap
 ############################################
 resource "aws_cloudwatch_log_group" "app" {
   name              = "/tl-stress/app"
@@ -377,7 +377,7 @@ resource "aws_cloudwatch_event_target" "to_lambda" {
 }
 
 ############################################
-# Security / config — free / pennies
+# Security / config - free / pennies
 ############################################
 resource "aws_kms_key" "main" {
   description             = "tl-stress key"
@@ -416,7 +416,7 @@ resource "aws_ssm_parameter" "secure" {
 }
 
 ############################################
-# Registries / containers (definition only) — free
+# Registries / containers (definition only) - free
 ############################################
 resource "aws_ecr_repository" "app" {
   name         = "tl-stress-app"
@@ -430,7 +430,7 @@ resource "aws_ecs_cluster" "main" {
 }
 
 ############################################
-# Compute — CHEAPEST SKUs, torn down immediately. t3.micro is free-tier on a new
+# Compute - CHEAPEST SKUs, torn down immediately. t3.micro is free-tier on a new
 # account; a VM alive for minutes is pennies. Tests instance/volume/AMI imports.
 ############################################
 data "aws_ami" "al2023" {
@@ -471,7 +471,7 @@ resource "aws_volume_attachment" "data" {
 }
 
 ############################################
-# Route53 — pennies/month prorated
+# Route53 - pennies/month prorated
 ############################################
 resource "aws_route53_zone" "internal" {
   name    = "tl-stress.internal"

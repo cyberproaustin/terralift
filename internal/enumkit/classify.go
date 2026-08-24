@@ -2,7 +2,7 @@ package enumkit
 
 // TypeMap maps a cloud-native resource type (e.g. "compute.googleapis.com/Instance",
 // "ec2:instance", "Microsoft.Compute/virtualMachines") to its Terraform type.
-// An unmapped native type resolves to "" — which callers treat as a coverage gap,
+// An unmapped native type resolves to "" - which callers treat as a coverage gap,
 // never as "no resource." A provider composes its full map from smaller ones with
 // Merge, then classifies each enumerated resource with TF.
 type TypeMap map[string]string

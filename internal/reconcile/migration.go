@@ -20,7 +20,7 @@ type MigrationRule struct {
 	// globally-unique names can be made unique in the target.
 	WrapName bool
 	// ContainerRefAttr/Type rewrite a container-scoping attribute to REFERENCE the
-	// container resource in the same stack instead of a bare variable — e.g. Azure
+	// container resource in the same stack instead of a bare variable - e.g. Azure
 	// resource_group_name -> azurerm_resource_group.<label>.name. Without this, a
 	// literal resource_group_name becomes var.resource_group_name (un-prefixed), while
 	// the container resource's own name IS prefix/suffix-wrapped, so a set name_prefix
@@ -55,7 +55,7 @@ var (
 
 // ToMigration rewrites HCL for a clone: re-targeted attributes become variables
 // and (optionally) resource names get a prefix/suffix wrap. Only attributes at a
-// block's top level (depth 1 — directly inside a resource/provider block) are
+// block's top level (depth 1 - directly inside a resource/provider block) are
 // touched; nested-block attributes (a `name` inside `ip_restriction {}`, an
 // app_settings key, etc.) are left alone so a set name_prefix doesn't corrupt
 // them. Heredoc bodies are skipped entirely. Idempotent: an already-wrapped name
@@ -73,7 +73,7 @@ func ToMigration(src string, rule MigrationRule) string {
 	depth := 0
 	heredoc := ""
 	for i, line := range lines {
-		if heredoc != "" { // inside a heredoc body — never rewrite, never count braces
+		if heredoc != "" { // inside a heredoc body - never rewrite, never count braces
 			if strings.TrimSpace(line) == heredoc {
 				heredoc = ""
 			}
@@ -86,7 +86,7 @@ func ToMigration(src string, rule MigrationRule) string {
 			case depth == 1 && containerRef != "" && attr == rule.ContainerRefAttr:
 				// Reference the container resource so name_prefix/suffix reaches this
 				// resource too. (A `= azurerm_resource_group.x.name` reference is unquoted,
-				// so attrLine never re-matches it — idempotent.)
+				// so attrLine never re-matches it - idempotent.)
 				lines[i] = indent + attr + s1 + "=" + s2 + containerRef + tail
 			case isScope && (depth == 1 || deepScopeAttrs[attr]):
 				lines[i] = indent + attr + s1 + "=" + s2 + "var." + v + tail
@@ -106,7 +106,7 @@ func ToMigration(src string, rule MigrationRule) string {
 // FirstAttr returns the first literal value of a resource-top-level `attr = "value"`
 // in the HCL, used to seed a migration variable's default (e.g. the source
 // location). Depth-restricted like ToMigration so a same-named attribute inside a
-// nested block (app_settings, tags, …) can't seed the wrong default.
+// nested block (app_settings, tags, ...) can't seed the wrong default.
 func FirstAttr(src, attr string) string {
 	depth := 0
 	heredoc := ""

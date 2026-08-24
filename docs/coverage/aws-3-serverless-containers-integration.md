@@ -47,7 +47,7 @@
 | aws_sns_topic_subscription | - | `subscription arn` | not RE-enumerable (RE lists only sns:topic) |
 | aws_sns_topic_policy | - | `topic arn` | sub-resource of topic; not RE-enumerable |
 | aws_sns_platform_application | - | `arn` | not RE-enumerable |
-| aws_sqs_queue | sqs:queue | `queue URL` | import id is the queue URL, not the ARN — common gotcha |
+| aws_sqs_queue | sqs:queue | `queue URL` | import id is the queue URL, not the ARN - common gotcha |
 | aws_sqs_queue_policy | - | `queue URL` | sub-resource of queue; not RE-enumerable |
 | aws_cloudwatch_event_bus | events:event-bus | `name` | |
 | aws_cloudwatch_event_rule | events:rule | `event_bus_name/rule_name` | for default bus, bus name is still part of documented id form |
@@ -90,4 +90,4 @@
 | aws_msk_configuration | kafka:configuration | `arn` | |
 | aws_msk_serverless_cluster | kafka:cluster ? | `arn` | RE resourceType not separately confirmed; likely reported under shared kafka:cluster type |
 | aws_mwaa_environment | airflow:environment | `environment name` | |
-| aws_swf_domain | - | `domain name` | not RE-enumerable — SWF has no resourceType in RE's supported list at all |
+| aws_swf_domain | - | `domain name` | not RE-enumerable - SWF has no resourceType in RE's supported list at all |

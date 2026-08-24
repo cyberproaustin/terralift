@@ -99,7 +99,7 @@ func TestScanSecretsShapes(t *testing.T) {
 	if got["REGION"] {
 		t.Errorf("benign split env REGION wrongly flagged")
 	}
-	// Heredoc JSON with a connection string (value pattern) — flagged via CONN.
+	// Heredoc JSON with a connection string (value pattern) - flagged via CONN.
 	if !got["CONN"] {
 		t.Errorf("heredoc JSON connection string not flagged: %+v", rep.Findings)
 	}

@@ -122,7 +122,7 @@ func repoHCL(run string) string {
 // seedBlockPresent reports whether some `resource "tfType" "..." { ... }` block in
 // the generated HCL carries marker in its body. Tying the unique seed marker (a
 // tl-it-* name) to a resource of the expected type is what proves the SEED's own
-// resource was onboarded — a bare type check would pass on a pre-existing resource
+// resource was onboarded - a bare type check would pass on a pre-existing resource
 // of the same type in an account/project-wide scan (e.g. any account already has
 // aws_iam_role), and would not catch a misclassification to the wrong type.
 func seedBlockPresent(hcl, tfType, marker string) bool {
@@ -174,7 +174,7 @@ func assertSeedOnboarded(t *testing.T, run string, want map[string]string) {
 // resource in want appears in the generated repo or the deadline passes, then
 // returns the last report and run dir. Retries absorb the eventual-consistency lag
 // every cloud's enumeration source has on freshly-created resources (AWS Resource
-// Explorer, GCP Cloud Asset Inventory, Azure Resource Graph) — a single sweep can
+// Explorer, GCP Cloud Asset Inventory, Azure Resource Graph) - a single sweep can
 // miss a resource that a later sweep indexes. The scope invariant (assertClean) is
 // unaffected by the lag and is checked by the caller on whatever run is returned.
 func onboardUntil(t *testing.T, cloud, scope string, extra []string, deadline time.Time, want map[string]string) (correctnessReport, string) {

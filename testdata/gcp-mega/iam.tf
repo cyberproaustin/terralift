@@ -26,7 +26,7 @@ resource "google_project_service" "apis" {
   project  = var.project_id
   service  = each.value
 
-  disable_on_destroy = false # don't disable shared APIs on teardown — avoids destroy-order races
+  disable_on_destroy = false # don't disable shared APIs on teardown - avoids destroy-order races
 }
 
 data "google_project" "current" {}
@@ -92,7 +92,7 @@ resource "google_project_iam_member" "pubsub_sa_dlq_publisher" {
   member  = "serviceAccount:service-${data.google_project.current.number}@gcp-sa-pubsub.iam.gserviceaccount.com"
 }
 
-# ---- Project-level custom role (NOT org — TerraLift distinguishes the two) --
+# ---- Project-level custom role (NOT org - TerraLift distinguishes the two) --
 resource "google_project_iam_custom_role" "read_only_plus" {
   role_id     = "${replace(var.prefix, "-", "_")}ReadOnlyPlus"
   title       = "TerraLift Mega-seed Read-Only Plus"

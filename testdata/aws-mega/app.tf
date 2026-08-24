@@ -39,7 +39,7 @@ resource "aws_lambda_function" "api" {
       REQUEST_TIMEOUT_MS = "5000"
       ENABLE_TRACING     = "true"
       # INSECURE: literal DB password shipped in plaintext (flagged by
-      # TerraLift secrets-review — key name matches the secret heuristic).
+      # TerraLift secrets-review - key name matches the secret heuristic).
       DB_PASSWORD = "Zx7#kT4mN9qR-tlmega-plaintext"
       # INSECURE: connection string with an embedded credential (flagged by
       # the value-pattern heuristic: "Password=").
@@ -112,7 +112,7 @@ resource "aws_lambda_permission" "apigw" {
 }
 
 # INSECURE: AWS auto-generates a real API key value here (the `value`
-# attribute) — TerraLift must redact it, not ship it, when exporting.
+# attribute) - TerraLift must redact it, not ship it, when exporting.
 resource "aws_api_gateway_api_key" "client" {
   name = "${local.name}-client-key"
   tags = { Name = "${local.name}-client-key" }

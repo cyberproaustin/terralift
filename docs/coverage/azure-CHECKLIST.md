@@ -1,4 +1,4 @@
-# Azure native-resource coverage — master checklist
+# Azure native-resource coverage - master checklist
 
 Status of TerraLift's coverage of Azure native resource types. Built from the
 per-family sweeps in `azure-1..4-*.md` (510 resource rows across ~45 service
@@ -7,10 +7,10 @@ docs). See `PROCESS.md` for methodology.
 
 ## How Azure coverage works (important)
 
-Unlike AWS/GCP, TerraLift's Azure **export delegates the ARM→azurerm type mapping
+Unlike AWS/GCP, TerraLift's Azure **export delegates the ARM->azurerm type mapping
 and import-ID derivation to aztfexport** (v0.19+), which drives the azurerm
 provider schema and covers essentially the full provider surface. So for Azure,
-"does TerraLift handle type X" ≈ "does aztfexport + azurerm support X" — which is
+"does TerraLift handle type X" ~ "does aztfexport + azurerm support X" - which is
 comprehensive. Our own `azureTypeToTF`/`azureTypeToTFExtra` map is used ONLY for
 the enumerate-phase coverage-CLASSIFICATION display (mapped vs unmapped), and for
 routing hygiene/exposure signals. Expanding it just makes that display honest.
@@ -21,13 +21,13 @@ routing hygiene/exposure signals. Expanding it just makes that display honest.
 |---|---|
 | Resource rows researched | 510 |
 | Distinct ARM types classified (`azureTypeToTF` + `azureTypeToTFExtra`) | 342 |
-| — new from this sweep (`coverage.go`) | 310 |
-| — hand-curated core (`types.go`) | 32 |
+| - new from this sweep (`coverage.go`) | 310 |
+| - hand-curated core (`types.go`) | 32 |
 | azurerm types covered by aztfexport export | full provider surface |
 
 ## Many-azurerm-per-ARM-type
 
-Several azurerm resources can share one ARM type (e.g. `Microsoft.Web/sites` →
+Several azurerm resources can share one ARM type (e.g. `Microsoft.Web/sites` ->
 `azurerm_linux_web_app` / `azurerm_windows_web_app` / `azurerm_linux_function_app`
 / `azurerm_windows_function_app`, distinguished by `kind`). aztfexport picks the
 correct azurerm type from the resource's `kind`/properties during export; our
@@ -35,7 +35,7 @@ classification map records one representative type per ARM type.
 
 ## Data-plane exclusions (control-plane-only mandate)
 
-These carry secret material / data content and MUST NOT be captured — TerraLift's
+These carry secret material / data content and MUST NOT be captured - TerraLift's
 Azure export `excludedReason` drops Key Vault secrets/keys/certificates and storage
 content; aztfexport's `-k` skips anything requiring data-plane keys. Flagged in the
 sweep (non-exhaustive): `azurerm_key_vault_key`, `azurerm_key_vault_secret`,

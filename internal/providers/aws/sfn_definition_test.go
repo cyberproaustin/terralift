@@ -36,7 +36,7 @@ func TestReplaceSFNDefinitionParensInStrings(t *testing.T) {
 		t.Errorf("definition not replaced with the escaped literal:\n%s", joined)
 	}
 	// The jsonencode wrapper and its HCL object lines must be fully consumed. (Note
-	// "StartAt" still appears INSIDE the escaped JSON literal — assert on the HCL
+	// "StartAt" still appears INSIDE the escaped JSON literal - assert on the HCL
 	// attribute form `StartAt = ` and the `})` closer, which must be gone.)
 	if strings.Contains(joined, "jsonencode") || strings.Contains(joined, "StartAt = ") || strings.Contains(joined, "})") {
 		t.Errorf("jsonencode span was not fully consumed (early stop truncated it):\n%s", joined)
