@@ -1,5 +1,7 @@
 # TerraLift
 
+[![CI](https://github.com/cyberproaustin/terralift/actions/workflows/ci.yml/badge.svg)](https://github.com/cyberproaustin/terralift/actions/workflows/ci.yml)
+
 TerraLift brings infrastructure you already run in the cloud under Terraform management. You point it at an AWS account, a GCP project, or an Azure subscription, and it produces a clean Terraform repository that adopts those resources as they exist right now. Running `terraform plan` on the output is a clean import: zero resources to add, zero to change, zero to destroy.
 
 It is built for brownfield environments. That means infrastructure created by hand, by ClickOps in a console, by a one-off script, or by a different tool, which now needs to live in version-controlled Terraform without a risky rebuild.
