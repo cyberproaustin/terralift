@@ -1,9 +1,8 @@
 # azure-mega -- brownfield seed manifest
 
-Purpose: a "before" Terraform environment, applied directly against the
-Lab subscription (`00000000-0000-0000-0000-000000000000`), that TerraLift
-will later onboard into its own Terraform. Everything lives in two resource
-groups so teardown is trivially scoped:
+Purpose: a "before" Terraform environment, applied directly against a lab
+subscription, that TerraLift will later onboard into its own Terraform.
+Everything lives in two resource groups so teardown is trivially scoped:
 
 - `tlmega-core-<suffix>` -- networking, Key Vault, observability, IAM
 - `tlmega-apps-<suffix>` -- compute, app hosting, data, storage

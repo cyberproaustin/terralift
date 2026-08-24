@@ -2,7 +2,7 @@
 # providers.tf
 #
 # Brownfield "before" environment for TerraLift onboarding tests. This
-# Terraform CREATES real infrastructure directly against the Lab
+# Terraform CREATES real infrastructure directly against the lab
 # subscription -- it is intentionally NOT organized the way TerraLift would
 # organize it. See MANIFEST.md for the full resource inventory and the
 # insecure-vs-secure secret comparison this environment is designed to

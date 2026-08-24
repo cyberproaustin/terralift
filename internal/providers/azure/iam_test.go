@@ -75,7 +75,7 @@ func TestRoleAssignmentName(t *testing.T) {
 		Role:        "Key Vault Secrets Officer",
 		PrincipalID: "bbbbbbbb-1111-2222",
 	}
-	if got := roleAssignmentName(b); got != "key_vault_secrets_officer_92a7f016" {
+	if got := roleAssignmentName(b); got != "key_vault_secrets_officer_aaaaaaaa" {
 		t.Errorf("roleAssignmentName = %q", got)
 	}
 }

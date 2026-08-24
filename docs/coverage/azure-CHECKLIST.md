@@ -52,6 +52,6 @@ sweep (non-exhaustive): `azurerm_key_vault_key`, `azurerm_key_vault_secret`,
 
 ## Remaining verification
 
-Live spot-test on the Lab sub (`00000000-0000-0000-0000-000000000000`, user-
-authorized) with a cheap seed of representative + data-plane types, to confirm the
-aztfexport-driven export + our control-plane exclusions + hygiene classification.
+Live spot-test on a lab subscription with a cheap seed of representative +
+data-plane types, to confirm the aztfexport-driven export + our control-plane
+exclusions + hygiene classification.

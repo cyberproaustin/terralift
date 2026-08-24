@@ -266,7 +266,7 @@ resource "azurerm_subnet_route_table_association" "app" {
 # ---------------------------------------------------------------------------
 
 resource "azurerm_dns_zone" "public" {
-  name                = "lab-mega-${random_string.suffix.result}.example.com"
+  name                = "tlmega-lab-${random_string.suffix.result}.example.com"
   resource_group_name = azurerm_resource_group.core.name
   tags                = local.common_tags
 }

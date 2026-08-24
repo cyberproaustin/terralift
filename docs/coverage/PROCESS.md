@@ -35,9 +35,13 @@ spot-testing. Full map coverage + spot-tested tricky types = "we're confident it
 
 ## 2. Environments (cost-conscious; tear down immediately)
 
-- **AWS**: account `123456789012` (IAM user `terralift`, us-east-1, RE LOCAL index). Free-tier VM = `t3.micro`.
-- **GCP**: the throwaway lab was deleted — **recreate a fresh throwaway project** (see the terralift-gcp-lab memory for how; do NOT touch `lab-project` or `lab-project-*`). Cheapest VM = `e2-micro`.
-- **Azure**: **`Lab - Production` sub `00000000-0000-0000-0000-000000000000`** (user-authorized). Cheapest VM = `B1s`/`B1ls`. NEVER touch the lab environment Production.
+Use a **dedicated throwaway account, project, or subscription** for this work, never one
+that runs anything you care about. Record the specific identifiers somewhere local — they do
+not belong in a published repository.
+
+- **AWS**: a lab account with an IAM user for the tool, `us-east-1`, Resource Explorer LOCAL index. Free-tier VM = `t3.micro`.
+- **GCP**: a fresh throwaway project, deleted when the run is done. Cheapest VM = `e2-micro`.
+- **Azure**: a lab subscription. Cheapest VM = `B1s`/`B1ls`.
 
 **Cost rules (non-negotiable):** definition-only free/near-free resources; cheapest compute SKUs
 ONLY and only when a type must be tested live; `terraform plan` and eyeball the resource list

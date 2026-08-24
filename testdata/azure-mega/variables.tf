@@ -3,7 +3,7 @@
 ##############################################################################
 
 variable "subscription_id" {
-  description = "Lab test subscription for TerraLift brownfield seeding."
+  description = "Lab subscription used for TerraLift brownfield seeding."
   type        = string
   default     = "00000000-0000-0000-0000-000000000000"
 }
